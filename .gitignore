@@ -1,0 +1,40 @@
+# Credentials and private configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pub
+secrets/
+credentials/
+config.local.*
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Production data
+data/
+backups/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+
+# Source backups
+*backup*
+*before-*
+*preupgrade*
+
+# Media and archives
+*.tar.gz
+*.zip
+*.mp4
+*.mov
+
+# Operating system files
+.DS_Store
