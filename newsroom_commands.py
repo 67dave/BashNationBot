@@ -149,4 +149,7 @@ def register(bot):
     ):
         await deliver(interaction, "brief", public)
 
+    import daily_publication
+    daily_publication.register(bot, group)
+
     bot.tree.add_command(group)

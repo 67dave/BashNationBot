@@ -1,3 +1,5 @@
+import postwar_intelligence
+import battlefield_intelligence as battlefield
 import logging
 import discord
 import live_feed
@@ -301,6 +303,19 @@ def build(embed, war, kind, clan_tag,
           event, cursor, detailed=True):
 
     # Preserve important reminders and final reports.
+
+    if event == "end" and war.get("state") == "warEnded":
+        try:
+            report = live_feed.analyze(
+                war, kind, clan_tag
+            )
+            return postwar_intelligence.enrich(
+                embed.copy(), war, kind, report
+            )
+        except Exception:
+            log.exception("Postwar intelligence failed")
+            return embed
+
     if event in ("six-hour", "one-hour", "end"):
         return embed
 
@@ -643,6 +658,104 @@ def build(embed, war, kind, clan_tag,
                 if detailed
                 else "BNSN | Live Battlefield Coverage"
             )
+        )
+
+
+        # Include newly observed battlefield turning points.
+
+        if event != "start":
+            highlights = [
+                e for e in battlefield.analyze(report)
+                if e["order"] > cursor
+            ]
+
+            priority = {
+                "Comeback": 0,
+                "Offensive momentum": 1,
+                "Triple streak": 2,
+                "Revenge attack": 3,
+                "Giant Slayer": 4,
+                "Lead change": 5,
+                "Equalizer": 6
+            }
+
+            highlights.sort(
+                key=lambda e: (
+                    priority.get(e["category"], 9),
+                    -e["order"]
+                )
+            )
+
+            chosen = highlights[:5 if detailed else 3]
+            chosen.sort(key=lambda e: e["order"])
+
+            lines = []
+
+            for e in chosen:
+                line = (
+                    f"**{e['category']}** | "
+                    f"{safe(e['message'])} "
+                    f"({e['score'][0]}–{e['score'][1]})"
+                )
+
+                candidate = "\n\n".join(lines + [line])
+
+                if len(candidate) <= 950:
+                    lines.append(line)
+
+            if lines:
+                add(
+                    "🔥 Battlefield turning points",
+                    "\n\n".join(lines)
+                )
+
+        outlook = battlefield.outlook(
+            report, allowance, war["state"]
+        )
+
+        ours = outlook["ours"]
+        theirs = outlook["theirs"]
+
+        lines = [
+            f"Maximum possible stars:",
+            f"{own_name}: {ours['ceiling']}",
+            f"{enemy_name}: {theirs['ceiling']}"
+        ]
+
+        if outlook["clinched"] == "ours":
+            lines.append(
+                "\n🔒 **Victory mathematically clinched!**"
+                "\nAwaiting the official result."
+            )
+
+        elif outlook["clinched"] == "theirs":
+            lines.append(
+                "\nThe opposition has mathematically "
+                "secured victory on stars."
+            )
+
+        elif ours["ceiling"] < theirs["stars"]:
+            lines.append(
+                "\nVictory on stars is no longer possible."
+            )
+
+        else:
+            needed = outlook["stars_to_guarantee_win"]
+
+            if ours["stars"] + needed <= ours["ceiling"]:
+                lines.append(
+                    f"\n{needed} additional stars would "
+                    "guarantee victory."
+                )
+            else:
+                lines.append(
+                    "\nVictory depends on the opposition's "
+                    "remaining results or destruction."
+                )
+
+        add(
+            "📈 Competitive outlook",
+            "\n".join(lines)
         )
 
         return result

@@ -1,3 +1,4 @@
+import exceptional_events
 import json
 import logging
 import sqlite3
@@ -536,6 +537,18 @@ async def publish(bot, clan_tag):
                     if last_post else MIN_INTERVAL
                 )
 
+                priority_alerts = []
+
+                if war["state"] == "inWar" and progress:
+                    allowance = war.get(
+                        "attacksPerMember",
+                        1 if kind.upper() == "CWL" else 2
+                    )
+
+                    priority_alerts = exceptional_events.detect(
+                        report, cursor, allowance
+                    )
+
                 event = None
 
                 if war["state"] == "warEnded":
@@ -561,6 +574,9 @@ async def publish(bot, clan_tag):
                     a["lead_change"] for a in recent
                 ):
                     event = "lead-change"
+
+                elif priority_alerts:
+                    event = "update"
 
                 elif (
                     len(recent) >= ATTACK_THRESHOLD
@@ -602,6 +618,67 @@ async def publish(bot, clan_tag):
                 embed = build_embed(
                     war, kind, report, event, cursor
                 )
+
+                if priority_alerts and event in (
+                    "update", "lead-change"
+                ):
+                    lines = []
+
+                    priority = {
+                        "Victory clinched": 0,
+                        "Exceptional Giant Slayer": 1,
+                        "Comeback": 2,
+                        "Exceptional defensive hold": 3,
+                        "Offensive momentum": 4,
+                        "Triple streak": 5,
+                        "Lead change": 6
+                    }
+
+                    ordered = sorted(
+                        priority_alerts,
+                        key=lambda a: (
+                            priority.get(a["category"], 9),
+                            -a["order"]
+                        )
+                    )
+
+                    for alert in ordered[:5]:
+                        message = safe(alert["message"])
+
+                        line = (
+                            f"**{alert['category']}** | "
+                            f"{message}"
+                        )
+
+                        candidate = "\\n".join(
+                            lines + [line]
+                        )
+
+                        if (
+                            len(candidate) <= 1000
+                            and len(embed) + len(candidate)
+                            + 40 <= 5900
+                        ):
+                            lines.append(line)
+
+                    if lines and len(embed.fields) < 25:
+
+                        embed.add_field(
+                            name="⚡ Exceptional battlefield events",
+                            value="\\n".join(lines),
+                            inline=False
+                        )
+
+                        if any(
+                            a["category"] == "Victory clinched"
+                            for a in priority_alerts
+                        ):
+                            embed.title = "🔒 VICTORY CLINCHED!"
+
+                        else:
+                            embed.title = (
+                                "⚡ EXCEPTIONAL BATTLEFIELD UPDATE"
+                            )
 
                 await channel.send(
                     embed=embed,

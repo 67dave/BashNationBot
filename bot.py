@@ -261,6 +261,38 @@ async def giveaway_error(interaction, error):
             )
 
 
+
+import giveaway_dashboard
+import giveaway_admin
+import giveaway_publication
+
+giveaway_dashboard.register(giveaway)
+giveaway_admin.register(giveaway, coc_get, CLAN_TAG)
+giveaway_publication.register(bot, giveaway)
+
+import giveaway_automation_commands
+giveaway_automation_commands.register(giveaway)
+
+
+import giveaway_autorun
+
+@tasks.loop(minutes=5)
+async def giveaway_automation_tracker():
+
+    try:
+        await giveaway_autorun.run(bot, coc_get)
+
+    except Exception:
+        logging.exception("Giveaway automation error")
+
+
+@bot.listen("on_ready")
+async def start_giveaway_automation():
+
+    if not giveaway_automation_tracker.is_running():
+        giveaway_automation_tracker.start()
+
+
 bot.tree.add_command(giveaway)
 
 
@@ -590,6 +622,15 @@ system_health.register(bot)
 
 import live_feed
 live_feed.register(bot, war_group, CLAN_TAG)
+
+import family_feed
+family_feed.register(bot, war_group)
+
+import stats_commands
+stats_commands.register(bot)
+
+import achievement_publication
+achievement_publication.register(bot)
 
 import replay_commands
 replay_commands.register(bot)

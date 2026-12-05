@@ -228,95 +228,196 @@ def build_message(war, kind, clan_tag, event="six-hour"):
     return embed
 
 
+
 async def publish(bot, clan_tag):
+
+    import simple_war_intelligence as intelligence
+
     now = datetime.now(timezone.utc)
 
     with tracking.connect() as db:
+
         channels = db.execute("""
             SELECT guild_id, channel_id
             FROM summary_channels
         """).fetchall()
 
         rows = db.execute("""
-            SELECT war_id, raw_json, war_type, updated_at
+            SELECT war_id, raw_json,
+                   war_type, updated_at
             FROM wars
-            WHERE state = 'inWar'
+            WHERE state IN ('inWar', 'warEnded')
         """).fetchall()
 
+    if not channels:
+        return
+
     for war_id, raw, kind, updated in rows:
-        war = json.loads(raw)
 
-        age = (
-            now - datetime.fromisoformat(updated)
-        ).total_seconds()
+        try:
 
-        if age > 900:
-            continue
+            age = (
+                now - datetime.fromisoformat(updated)
+            ).total_seconds()
 
-        hours_left = (
-            commentary.parse_time(war["endTime"]) - now
-        ).total_seconds() / 3600
-
-        if hours_left <= 0 or hours_left > 6:
-            continue
-
-        if hours_left <= 1:
-            if not remaining_attacks(war, kind, clan_tag):
-                continue
-            event = "one-hour"
-        else:
-            event = "six-hour"
-
-        for guild_id, channel_id in channels:
-            with tracking.connect() as db:
-                already_sent = db.execute("""
-                    SELECT 1 FROM summary_events
-                    WHERE guild_id=? AND war_id=? AND event=?
-                """, (guild_id, war_id, event)).fetchone()
-
-            if already_sent:
+            if not 0 <= age <= 900:
                 continue
 
-            channel = bot.get_channel(int(channel_id))
-            if channel is None:
-                try:
-                    channel = await bot.fetch_channel(int(channel_id))
-                except discord.HTTPException as exc:
-                    log.warning("Channel lookup failed for %s: %s", channel_id, exc)
-                    continue
-            if str(getattr(getattr(channel, 'guild', None), 'id', '')) != str(guild_id):
-                log.warning("Channel guild mismatch: %s", channel_id)
-                continue
+            war = json.loads(raw)
 
-            if not isinstance(channel, discord.TextChannel):
-                continue
-
-            if str(channel.guild.id) != guild_id:
-                continue
-
-            try:
-                await channel.send(
-                    embed=build_message(
-                        war, kind, clan_tag, event
-                    ),
-                    allowed_mentions=discord.AllowedMentions.none()
-                )
-            except discord.HTTPException as exc:
-                log.warning("Summary delivery failed: %s", exc)
-                continue
-
-            with tracking.connect() as db:
-                db.execute("""
-                    INSERT OR IGNORE INTO summary_events
-                    VALUES (?, ?, ?, ?)
-                """, (
-                    guild_id, war_id, event, now.isoformat()
-                ))
-
-            log.info(
-                "Published %s summary for war %s",
-                event, war_id
+            own, enemy = commentary.sides(
+                war, clan_tag
             )
+
+            if own.get("tag") != clan_tag:
+                continue
+
+            deadline = commentary.parse_time(
+                war["endTime"]
+            )
+
+            began = commentary.parse_time(
+                war["startTime"]
+            )
+
+            left = (
+                deadline - now
+            ).total_seconds()
+
+            report, outlook, allowance = (
+                intelligence.analyze(
+                    war, kind, clan_tag
+                )
+            )
+
+            events = []
+
+            if war["state"] == "warEnded":
+
+                final_age = (
+                    now - deadline
+                ).total_seconds()
+
+                if 0 <= final_age <= 1800:
+                    events.append("end")
+
+            elif war["state"] == "inWar":
+
+                if left <= 0:
+                    continue
+
+                elapsed = (
+                    now - began
+                ).total_seconds()
+
+                if 0 <= elapsed <= 900:
+                    events.append("start")
+
+                if outlook["clinched"] == "ours":
+                    events.append("clinched")
+
+                if left <= 3600:
+
+                    if outlook["ours"]["remaining"]:
+                        events.append("one-hour")
+
+                elif left <= 21600:
+
+                    events.append("six-hour")
+
+            for guild_id, channel_id in channels:
+
+                for event in events:
+
+                    with tracking.connect() as db:
+
+                        sent = db.execute("""
+                            SELECT 1
+                            FROM summary_events
+                            WHERE guild_id=?
+                              AND war_id=?
+                              AND event=?
+                        """, (
+                            guild_id, war_id, event
+                        )).fetchone()
+
+                    if sent:
+                        continue
+
+                    channel = bot.get_channel(
+                        int(channel_id)
+                    )
+
+                    if channel is None:
+
+                        try:
+                            channel = await bot.fetch_channel(
+                                int(channel_id)
+                            )
+
+                        except discord.HTTPException:
+                            continue
+
+                    if not isinstance(
+                        channel, discord.TextChannel
+                    ):
+                        continue
+
+                    if str(channel.guild.id) != str(guild_id):
+                        continue
+
+                    embed = intelligence.build(
+                        war, kind, clan_tag, event
+                    )
+
+                    try:
+
+                        await channel.send(
+                            embed=embed,
+                            allowed_mentions=(
+                                discord.AllowedMentions.none()
+                            )
+                        )
+
+                    except discord.HTTPException as exc:
+
+                        log.warning(
+                            "Summary delivery failed: %s",
+                            exc
+                        )
+
+                        continue
+
+                    with tracking.connect() as db:
+
+                        db.execute("""
+                            INSERT OR IGNORE
+                            INTO summary_events
+                            VALUES (?, ?, ?, ?)
+                        """, (
+                            guild_id,
+                            war_id,
+                            event,
+                            now.isoformat()
+                        ))
+
+                    log.info(
+                        "Published %s summary for war %s",
+                        event,
+                        war_id
+                    )
+
+                    # At most one new message per war
+                    # and guild during this monitoring cycle.
+                    break
+
+        except Exception:
+
+            log.exception(
+                "Simplified war processing failed: %s",
+                war_id
+            )
+
 
 
 initialize()
@@ -328,3 +429,13 @@ def safe_display_name(value):
     text = discord.utils.escape_markdown(text)
     text = text.replace("\\#", "#")
     return discord.utils.escape_mentions(text)
+
+
+# BNSN v0.15Q preview bridge
+def build_message(war, kind, clan_tag, event="six-hour"):
+
+    import simple_war_intelligence
+
+    return simple_war_intelligence.build(
+        war, kind, clan_tag, event
+    )
