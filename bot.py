@@ -591,6 +591,14 @@ system_health.register(bot)
 import live_feed
 live_feed.register(bot, war_group, CLAN_TAG)
 
+import replay_commands
+replay_commands.register(bot)
+
+import replay_scout
+replay_scout.register(bot, CLAN_TAG)
+
+
+
 import identity_commands
 identity_commands.register(bot, CLAN_TAG)
 
