@@ -38,3 +38,6 @@ backups/
 
 # Operating system files
 .DS_Store
+
+# Preserve backup utility source
+!/operations/bash-nation-backup

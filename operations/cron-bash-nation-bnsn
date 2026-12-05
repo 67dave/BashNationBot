@@ -1,0 +1,1 @@
+*/5 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/bnsn/archive.lock .venv/bin/python bnsn_archive.py >> data/bnsn/archive.log 2>&1

@@ -1,0 +1,250 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+cd /opt/bash-nation-bot
+
+PYTHON=".venv/bin/python"
+
+echo "=========================================="
+echo "BASH NATION SPORTS NETWORK"
+echo "COMPLETE NEWSROOM PACKAGE"
+echo "Every attack tells a story."
+echo "Every contribution matters."
+echo "=========================================="
+
+TZ=America/New_York date
+
+section() {
+    echo
+    echo "===== $1 ====="
+
+    if ! "$PYTHON" "${@:2}"; then
+        echo "WARNING: This section could not be generated."
+    fi
+}
+
+section "NEWSROOM HEADLINES" newsroom.py
+
+section "BATTLE INTELLIGENCE" war_intelligence.py
+
+section "CWL LEAGUE INTELLIGENCE" league_intelligence.py
+
+section "PLAYER PERFORMANCE" player_intelligence.py
+
+section "CLAN PULSE AND POWER WATCH" clan_activity.py --report
+
+"$PYTHON" - <<'PY'
+import sqlite3
+import json
+from dotenv import dotenv_values
+
+tag = dotenv_values(".env")["CLAN_TAG"]
+
+with sqlite3.connect(
+    "file:data/clan.db?mode=ro",
+    uri=True
+) as db:
+
+    print("\n===== ALL CWL MATCHUPS =====")
+
+    season = db.execute("""
+        SELECT season_id FROM cwl_seasons
+        ORDER BY last_seen DESC LIMIT 1
+    """).fetchone()
+
+    if season:
+        for row in db.execute("""
+            SELECT round_number, state,
+                   clan_name, clan_stars,
+                   opponent_name, opponent_stars,
+                   clan_destruction, opponent_destruction,
+                   observed_at
+            FROM cwl_wars
+            WHERE season_id=?
+            ORDER BY round_number, clan_name
+        """, (season[0],)):
+            print(*row, sep=" | ")
+
+    print("\n===== COMPLETE ATTACK TIMELINE =====")
+
+    row = db.execute("""
+        SELECT war_id, raw_json, updated_at
+        FROM wars
+        WHERE state IN ('inWar', 'warEnded')
+        ORDER BY end_time DESC LIMIT 1
+    """).fetchone()
+
+    if row:
+        war_id, raw, updated = row
+        war = json.loads(raw)
+
+        own = war["clan"]
+        enemy = war["opponent"]
+
+        if own["tag"] != tag:
+            own, enemy = enemy, own
+
+        print("War:", war_id)
+        print("State:", war["state"])
+        print("Data updated UTC:", updated)
+        print("Battle ends:", war["endTime"])
+
+        members = {
+            m["tag"]: m
+            for team in (own, enemy)
+            for m in team.get("members", [])
+        }
+
+        attacks = []
+
+        for side, team in enumerate((own, enemy)):
+            for member in team.get("members", []):
+                for attack in member.get("attacks", []):
+                    attacks.append((side, member, attack))
+
+        attacks.sort(key=lambda x: x[2]["order"])
+
+        scores = [0, 0]
+        best = [{}, {}]
+
+        for side, player, attack in attacks:
+
+            target = attack["defenderTag"]
+            defender = members.get(target, {})
+
+            previous = best[side].get(target, 0)
+            new = max(0, attack["stars"] - previous)
+
+            best[side][target] = max(
+                previous, attack["stars"]
+            )
+
+            before = scores.copy()
+            scores[side] += new
+
+            print(
+                f"#{attack['order']} | "
+                f"{(own, enemy)[side]['name']} | "
+                f"{player['name']} "
+                f"TH{player.get('townhallLevel', '?')} "
+                f"vs {defender.get('name', target)} "
+                f"TH{defender.get('townhallLevel', '?')} | "
+                f"{attack['stars']} stars | "
+                f"{attack['destructionPercentage']}% | "
+                f"+{new} new stars | "
+                f"{before[0]}-{before[1]} "
+                f"-> {scores[0]}-{scores[1]}"
+            )
+
+        print("\nScore verified:",
+              scores == [own["stars"], enemy["stars"]]
+              and [a[2]["order"] for a in attacks]
+              == list(range(1, len(attacks)+1)))
+
+        print("\n===== CURRENT SCOREBOARD =====")
+
+        for team in (own, enemy):
+            print(
+                team["name"],
+                "| Stars:", team["stars"],
+                "| Destruction:",
+                team.get("destructionPercentage")
+            )
+
+    print("\n===== CURRENT DONATION LEADERS =====")
+
+    roster = db.execute("""
+        SELECT raw_json, observed_at
+        FROM clan_roster_history
+        WHERE clan_tag=?
+        ORDER BY observed_at DESC LIMIT 1
+    """, (tag,)).fetchone()
+
+    if roster:
+        raw = json.loads(roster[0])
+
+        if isinstance(raw, list):
+            members = raw
+        else:
+            members = raw.get(
+                "items",
+                raw.get("memberList",
+                raw.get("members", []))
+            )
+
+        print("Roster updated UTC:", roster[1])
+
+        for m in sorted(
+            members,
+            key=lambda m: m.get("donations", 0),
+            reverse=True
+        ):
+            print(
+                m["name"],
+                "| Donated:", m.get("donations", "N/A"),
+                "| Received:", m.get("donationsReceived", "N/A")
+            )
+
+    print("\n===== APPROVED BNSN REPLAYS =====")
+
+    exists = db.execute("""
+        SELECT 1 FROM sqlite_master
+        WHERE name='replay_library'
+    """).fetchone()
+
+    if exists:
+        for row in db.execute("""
+            SELECT id, player_name, opponent,
+                   description, created_at
+            FROM replay_library
+            WHERE bnsn_allowed=1
+            ORDER BY id DESC LIMIT 20
+        """):
+            print(*row, sep=" | ")
+    else:
+        print("Replay Center not installed.")
+
+    print("\n===== TRACKING HEALTH =====")
+
+    for row in db.execute("""
+        SELECT category, checked_at, success
+        FROM tracking_checks AS t
+        WHERE id = (
+            SELECT MAX(id)
+            FROM tracking_checks
+            WHERE category=t.category
+        )
+    """):
+        print(*row, sep=" | ")
+
+PY
+
+echo
+
+section "BNSN REPLAY REQUESTS" replay_scout.py --report
+
+
+section "AROUND THE FAMILY" family_intelligence.py --report
+
+
+section "CWL SPECIAL INTEREST" special_intelligence.py --report
+
+
+section "BNSN STORY RADAR" story_radar.py
+
+
+section "ADVANCED ACHIEVEMENT INTELLIGENCE" achievement_intelligence.py
+
+
+section "BNSN HISTORICAL RECORD BOOK" record_book.py
+
+
+section "BNSN RECORD HISTORY" record_history.py
+
+
+section "PLAYER RECOGNITION INTELLIGENCE" recognition_intelligence.py
+
+section "RISING STAR INTELLIGENCE" rising_star.py
+
+echo "===== END OF BNSN NEWSROOM PACKAGE ====="

@@ -1,0 +1,103 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+BASE=/opt/bash-nation-bot
+STAMP=$(date -u +%Y-%m-%d_%H%M%S)
+
+mkdir -p "$BASE/backups"
+
+exec 9>"$BASE/backups/.backup.lock"
+flock -w 120 9
+
+backup_db() {
+    local source="$1"
+    local destination="$2"
+    local temporary="${destination}.partial"
+
+    if [ ! -f "$source" ]; then
+        echo "ERROR: Missing database: $source"
+        return 1
+    fi
+
+    sqlite3 -readonly "$source" \
+        ".timeout 30000" \
+        ".backup '$temporary'"
+
+    local result
+    result=$(sqlite3 -readonly "$temporary" \
+        "PRAGMA integrity_check;")
+
+    if [ "$result" != "ok" ]; then
+        echo "ERROR: Backup integrity check failed."
+        return 1
+    fi
+
+    mv "$temporary" "$destination"
+    chmod 600 "$destination"
+
+    echo "PASS: $destination"
+    du -h "$destination"
+}
+
+echo "===== BASHNATION DATABASE BACKUP ====="
+echo "UTC: $STAMP"
+
+backup_db \
+    "$BASE/data/clan.db" \
+    "$BASE/backups/clan-$STAMP.db"
+
+mkdir -p "$BASE/backups/family"
+
+backup_db \
+    "$BASE/data/family/players.db" \
+    "$BASE/backups/family/players-$STAMP.db"
+
+mkdir -p "$BASE/backups/special"
+
+backup_db \
+    "$BASE/data/special/bash_cwl.db" \
+    "$BASE/backups/special/bash_cwl-$STAMP.db"
+
+
+mkdir -p "$BASE/backups/records"
+
+backup_db \
+    "$BASE/data/records/record_history.db" \
+    "$BASE/backups/records/record_history-$STAMP.db"
+
+if [ -d "$BASE/data/featured" ]; then
+    mkdir -p "$BASE/backups/featured"
+
+    while IFS= read -r -d '' source; do
+        name=$(basename "$source" .db)
+
+        backup_db "$source" \
+            "$BASE/backups/featured/$name-$STAMP.db"
+
+    done < <(
+        find "$BASE/data/featured" \
+        -maxdepth 1 -type f -name '*.db' -print0
+    )
+fi
+
+echo
+echo "===== BACKUP RETENTION ====="
+
+find "$BASE/backups" -maxdepth 1 \
+    -type f -name 'clan-*.db' \
+    -mtime +30 -print -delete
+
+for folder in family special featured records; do
+    if [ -d "$BASE/backups/$folder" ]; then
+        find "$BASE/backups/$folder" \
+            -maxdepth 1 -type f -name '*.db' \
+            -mtime +30 -print -delete
+    fi
+done
+
+echo
+echo "===== TOTAL BACKUP STORAGE ====="
+du -sh "$BASE/backups"
+
+echo "===== BACKUP COMPLETE ====="

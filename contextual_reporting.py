@@ -6,7 +6,11 @@ log = logging.getLogger("contextual_reporting")
 
 
 def safe(value):
-    return discord.utils.escape_markdown(str(value))
+    text = str(value)
+    text = text.replace("\r", " ").replace("\n", " ")
+    text = discord.utils.escape_markdown(text)
+    text = text.replace("\\#", "#")
+    return discord.utils.escape_mentions(text)
 
 
 def plural(count, word):

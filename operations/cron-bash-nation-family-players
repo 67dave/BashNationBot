@@ -1,0 +1,1 @@
+43 */6 * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/family/players.lock .venv/bin/python family_players.py >> data/family/players.log 2>&1

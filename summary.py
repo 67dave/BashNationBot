@@ -140,7 +140,7 @@ def build_message(war, kind, clan_tag, event="six-hour"):
 
     if remaining:
         names = [
-            f"- {discord.utils.escape_markdown(name)}"
+            f"- {safe_display_name(name)}"
             + (f" ({n} attacks)" if n > 1 else "")
             for name, n in remaining
         ]
@@ -320,3 +320,11 @@ async def publish(bot, clan_tag):
 
 
 initialize()
+
+
+def safe_display_name(value):
+    text = str(value)
+    text = text.replace("\r", " ").replace("\n", " ")
+    text = discord.utils.escape_markdown(text)
+    text = text.replace("\\#", "#")
+    return discord.utils.escape_mentions(text)

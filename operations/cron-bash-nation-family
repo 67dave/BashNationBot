@@ -1,0 +1,1 @@
+*/5 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/family.lock .venv/bin/python family_intelligence.py >> data/family.log 2>&1

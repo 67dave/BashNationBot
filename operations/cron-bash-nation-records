@@ -1,0 +1,1 @@
+17,47 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/records/evaluation.lock .venv/bin/python record_history.py --update >> data/records/evaluation.log 2>&1

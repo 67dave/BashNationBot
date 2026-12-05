@@ -235,7 +235,7 @@ def build_message(war, kind, clan_tag, event="update",
 
     if remaining and event in ("six-hour", "one-hour", "end"):
         text = "\n".join(
-            f"{discord.utils.escape_markdown(name)} — {n}"
+            f"{safe_display_name(name)} — {n}"
             for name, n in remaining
         )
         embed.add_field(
@@ -423,3 +423,11 @@ async def publish(bot, clan_tag):
 
 
 initialize()
+
+
+def safe_display_name(value):
+    text = str(value)
+    text = text.replace("\r", " ").replace("\n", " ")
+    text = discord.utils.escape_markdown(text)
+    text = text.replace("\\#", "#")
+    return discord.utils.escape_mentions(text)

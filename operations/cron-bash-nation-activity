@@ -1,0 +1,1 @@
+*/15 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/activity.lock .venv/bin/python clan_activity.py >> data/activity.log 2>&1
