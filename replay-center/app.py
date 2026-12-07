@@ -1,0 +1,384 @@
+"""BNSN Replay Center: private, standalone Clash of Clans replay intake."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import mimetypes
+import os
+import secrets
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from functools import wraps
+from pathlib import Path
+
+from flask import (Flask, abort, flash, g, make_response, redirect, render_template,
+                   request, send_file, session, url_for)
+from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.utils import secure_filename
+
+
+BASE_DIR = Path(__file__).resolve().parent
+UPLOAD_LIMIT = 250 * 1024 * 1024
+STORAGE_QUOTA = 5 * 1024 * 1024 * 1024
+ALLOWED_EXTENSIONS = {"mp4", "mov", "webm", "m4v"}
+CLANS = [
+    ("Bash Nation", "#YOURCLANTAG"),
+    ("Mad RaM", "#9YL08J2J"),
+    ("The Shadow Gate", "#89RCGLJG"),
+    ("Other / guest clan", "Other"),
+]
+
+
+def env_path(name: str, default: str) -> Path:
+    return Path(os.environ.get(name, default)).expanduser().resolve()
+
+
+app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.environ.get("REPLAY_SECRET_KEY") or secrets.token_hex(32),
+    DATABASE=str(env_path("REPLAY_DATABASE", str(BASE_DIR / "instance" / "replays.sqlite3"))),
+    STORAGE_DIR=str(env_path("REPLAY_STORAGE_DIR", str(BASE_DIR / "private-replays"))),
+    MAX_CONTENT_LENGTH=UPLOAD_LIMIT + 2 * 1024 * 1024,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "1") == "1",
+    PERMANENT_SESSION_LIFETIME=8 * 60 * 60,
+    TEMPLATES_AUTO_RELOAD=False,
+)
+if os.environ.get("TRUST_PROXY", "1") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+Path(app.config["DATABASE"]).parent.mkdir(parents=True, exist_ok=True)
+Path(app.config["STORAGE_DIR"]).mkdir(parents=True, exist_ok=True)
+
+
+@contextmanager
+def connect_db():
+    conn = sqlite3.connect(app.config["DATABASE"], timeout=20)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db() -> None:
+    with connect_db() as db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS replays (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            public_id TEXT NOT NULL UNIQUE,
+            player_name TEXT NOT NULL,
+            player_tag TEXT NOT NULL,
+            clan_name TEXT NOT NULL,
+            clan_tag TEXT NOT NULL,
+            replay_title TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            original_filename TEXT NOT NULL,
+            stored_filename TEXT NOT NULL UNIQUE,
+            mime_type TEXT NOT NULL,
+            file_size INTEGER NOT NULL,
+            broadcast_permission TEXT NOT NULL CHECK (broadcast_permission IN ('yes','no')),
+            permission_confirmed INTEGER NOT NULL CHECK (permission_confirmed = 1),
+            status TEXT NOT NULL DEFAULT 'New' CHECK (status IN ('New','Reviewed','Selected for broadcast','Archived')),
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS upload_limits (
+            ip_hash TEXT NOT NULL,
+            day TEXT NOT NULL,
+            count INTEGER NOT NULL,
+            PRIMARY KEY (ip_hash, day)
+        );
+        CREATE INDEX IF NOT EXISTS replay_created_idx ON replays(created_at DESC);
+        """)
+
+
+init_db()
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def csrf_token() -> str:
+    token = session.get("csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["csrf_token"] = token
+    return token
+
+
+@app.context_processor
+def inject_template_values():
+    return {"csrf_token": csrf_token, "clans": CLANS}
+
+
+@app.before_request
+def csrf_protect():
+    if request.method == "POST":
+        expected = session.get("csrf_token", "")
+        supplied = request.form.get("csrf_token", "")
+        if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            abort(400, "Your form expired. Reload the page and try again.")
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("is_admin"):
+            return redirect(url_for("admin_login", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def allowed_file(filename: str) -> bool:
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
+
+
+def upload_ip_hash() -> str:
+    secret = app.config["SECRET_KEY"].encode()
+    return hmac.new(secret, request.remote_addr.encode(), hashlib.sha256).hexdigest()
+
+
+def take_rate_limit() -> bool:
+    day = datetime.now(timezone.utc).date().isoformat()
+    with connect_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        db.execute("DELETE FROM upload_limits WHERE day < date('now', '-30 day')")
+        row = db.execute("SELECT count FROM upload_limits WHERE ip_hash=? AND day=?", (upload_ip_hash(), day)).fetchone()
+        if row and row["count"] >= 10:
+            db.rollback()
+            return False
+        db.execute("""INSERT INTO upload_limits(ip_hash,day,count) VALUES(?,?,1)
+                     ON CONFLICT(ip_hash,day) DO UPDATE SET count=count+1""", (upload_ip_hash(), day))
+    return True
+
+
+def used_storage(db: sqlite3.Connection) -> int:
+    row = db.execute("SELECT COALESCE(SUM(file_size),0) AS total FROM replays").fetchone()
+    return int(row["total"])
+
+
+@app.get("/")
+def index():
+    with connect_db() as db:
+        used = used_storage(db)
+    return render_template("index.html", used=used, quota=STORAGE_QUOTA, max_file=UPLOAD_LIMIT)
+
+
+def render_upload_form(status: int):
+    with connect_db() as db:
+        used = used_storage(db)
+    return render_template("index.html", used=used, quota=STORAGE_QUOTA, max_file=UPLOAD_LIMIT), status
+
+
+@app.post("/upload")
+def upload():
+    player_name = request.form.get("player_name", "").strip()[:80]
+    player_tag = request.form.get("player_tag", "").strip().upper()[:20]
+    clan_tag = request.form.get("clan_tag", "").strip()
+    clan = next(((name, tag) for name, tag in CLANS if tag == clan_tag), None)
+    title = request.form.get("replay_title", "").strip()[:100]
+    notes = request.form.get("notes", "").strip()[:1000]
+    broadcast_permission = request.form.get("broadcast_permission", "")
+    permission_confirmed = request.form.get("permission_confirmed") == "yes"
+    file = request.files.get("replay_file")
+    errors = []
+    if not player_name:
+        errors.append("Enter the player's in-game name.")
+    if player_tag and not player_tag.startswith("#"):
+        errors.append("Player tag should start with #, or leave it blank.")
+    if not clan:
+        errors.append("Choose a clan from the list.")
+    if not title:
+        errors.append("Add a short replay title.")
+    if broadcast_permission not in {"yes", "no"}:
+        errors.append("Choose whether BNSN may use this replay in a community broadcast.")
+    if not permission_confirmed:
+        errors.append("Confirm that you have permission to submit this replay.")
+    if not file or not file.filename:
+        errors.append("Choose a video file to upload.")
+    elif not allowed_file(file.filename):
+        errors.append("Use an MP4, MOV, WebM, or M4V video.")
+    if errors:
+        for error in errors:
+            flash(error, "error")
+        return redirect(url_for("index"))
+    if not take_rate_limit():
+        flash("Upload limit reached for today. Try again tomorrow or contact a BNSN admin.", "error")
+        return render_upload_form(429)
+
+    # Werkzeug spools request bodies to disk; inspect the actual file size before saving.
+    file.stream.seek(0, os.SEEK_END)
+    file_size = file.stream.tell()
+    file.stream.seek(0)
+    if file_size <= 0 or file_size > UPLOAD_LIMIT:
+        flash("The video must be between 1 byte and 250 MB.", "error")
+        return render_upload_form(413)
+
+    stored_name = f"{uuid.uuid4().hex}.{secure_filename(file.filename).rsplit('.', 1)[1].lower()}"
+    storage_dir = Path(app.config["STORAGE_DIR"])
+    target = storage_dir / stored_name
+    with connect_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if used_storage(db) + file_size > STORAGE_QUOTA:
+            db.rollback()
+            flash("The replay storage is full. Please contact a BNSN admin.", "error")
+            return render_upload_form(507)
+        try:
+            with target.open("xb") as out:
+                while True:
+                    chunk = file.stream.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            db.execute("""INSERT INTO replays(public_id,player_name,player_tag,clan_name,clan_tag,
+                          replay_title,notes,original_filename,stored_filename,mime_type,file_size,
+                          broadcast_permission,permission_confirmed,created_at)
+                          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?)""",
+                       (uuid.uuid4().hex[:16], player_name, player_tag, clan[0], clan[1], title,
+                        notes, secure_filename(file.filename)[:180], stored_name,
+                        mimetypes.guess_type(file.filename)[0] or "application/octet-stream",
+                        file_size, broadcast_permission, utc_now()))
+        except Exception:
+            target.unlink(missing_ok=True)
+            raise
+    flash("Replay received. It is stored privately for the BNSN team to review.", "success")
+    return redirect(url_for("index"))
+
+
+@app.get("/admin/login")
+def admin_login():
+    return render_template("login.html")
+
+
+@app.post("/admin/login")
+def admin_login_post():
+    password = os.environ.get("REPLAY_ADMIN_PASSWORD", "")
+    supplied = request.form.get("password", "")
+    if not password:
+        flash("Admin access has not been configured on this server.", "error")
+    elif hmac.compare_digest(supplied.encode(), password.encode()):
+        session.clear()
+        session["is_admin"] = True
+        session["csrf_token"] = secrets.token_urlsafe(32)
+        session.permanent = True
+        return redirect(url_for("admin_dashboard"))
+    else:
+        flash("That password did not match.", "error")
+    return redirect(url_for("admin_login"))
+
+
+@app.post("/admin/logout")
+@admin_required
+def admin_logout():
+    session.clear()
+    return redirect(url_for("index"))
+
+
+@app.get("/admin")
+@admin_required
+def admin_dashboard():
+    status_filter = request.args.get("status", "")
+    allowed_statuses = {"New", "Reviewed", "Selected for broadcast", "Archived"}
+    with connect_db() as db:
+        if status_filter in allowed_statuses:
+            replays = db.execute("SELECT * FROM replays WHERE status=? ORDER BY created_at DESC", (status_filter,)).fetchall()
+        else:
+            replays = db.execute("SELECT * FROM replays ORDER BY created_at DESC").fetchall()
+        used = used_storage(db)
+    return render_template("admin.html", replays=replays, used=used, quota=STORAGE_QUOTA,
+                           status_filter=status_filter, statuses=sorted(allowed_statuses))
+
+
+@app.post("/admin/replays/<int:replay_id>/status")
+@admin_required
+def update_status(replay_id: int):
+    status = request.form.get("status", "")
+    if status not in {"New", "Reviewed", "Selected for broadcast", "Archived"}:
+        abort(400)
+    with connect_db() as db:
+        cur = db.execute("UPDATE replays SET status=? WHERE id=?", (status, replay_id))
+        if cur.rowcount == 0:
+            abort(404)
+    flash("Replay status updated.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+def find_replay(replay_id: int) -> sqlite3.Row:
+    with connect_db() as db:
+        row = db.execute("SELECT * FROM replays WHERE id=?", (replay_id,)).fetchone()
+    if not row:
+        abort(404)
+    path = Path(app.config["STORAGE_DIR"]) / row["stored_filename"]
+    if not path.is_file():
+        abort(404)
+    return row
+
+
+def private_file_response(row: sqlite3.Row, attachment: bool):
+    filename = row["stored_filename"]
+    download_name = row["original_filename"] if attachment else None
+    if os.environ.get("USE_X_ACCEL_REDIRECT", "0") == "1":
+        response = make_response("", 200)
+        response.headers["X-Accel-Redirect"] = f"/_private_replays/{filename}"
+        response.headers["Content-Type"] = row["mime_type"]
+        response.headers["Content-Length"] = str(row["file_size"])
+        response.headers["Content-Disposition"] = ("attachment" if attachment else "inline") + (f'; filename="{download_name}"' if download_name else "")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+    return send_file(Path(app.config["STORAGE_DIR"]) / filename, mimetype=row["mime_type"],
+                     as_attachment=attachment, download_name=download_name,
+                     conditional=True, max_age=0)
+
+
+@app.get("/admin/replays/<int:replay_id>/video")
+@admin_required
+def replay_video(replay_id: int):
+    return private_file_response(find_replay(replay_id), False)
+
+
+@app.get("/admin/replays/<int:replay_id>/download")
+@admin_required
+def replay_download(replay_id: int):
+    return private_file_response(find_replay(replay_id), True)
+
+
+@app.post("/admin/replays/<int:replay_id>/delete")
+@admin_required
+def delete_replay(replay_id: int):
+    with connect_db() as db:
+        row = db.execute("SELECT stored_filename FROM replays WHERE id=?", (replay_id,)).fetchone()
+        if not row:
+            abort(404)
+        db.execute("DELETE FROM replays WHERE id=?", (replay_id,))
+    (Path(app.config["STORAGE_DIR"]) / row["stored_filename"]).unlink(missing_ok=True)
+    flash("Replay and private video file deleted.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.errorhandler(413)
+def too_large(_error):
+    flash("That upload is larger than the 250 MB limit.", "error")
+    return render_upload_form(413)
+
+
+@app.after_request
+def security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'"
+    return response
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=8000, debug=False)

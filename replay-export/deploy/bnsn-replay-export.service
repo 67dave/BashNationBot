@@ -1,0 +1,15 @@
+[Unit]
+Description=BNSN sanitized replay metadata export
+
+[Service]
+Type=oneshot
+User=bnsn-replay
+Group=bashbot
+SupplementaryGroups=bnsn-replay
+ExecStart=/usr/bin/python3 /opt/bnsn-replay-export/export.py
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/bnsn-replay-export
+UMask=0027

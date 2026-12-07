@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh BNSN replay metadata every five minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=bnsn-replay-export.service
+
+[Install]
+WantedBy=timers.target

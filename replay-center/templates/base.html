@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b0a">
+  <title>{% block title %}BNSN Replay Center{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('index') }}" aria-label="BNSN Replay Center home">
+      <span class="brand-mark">B</span><span>BASH<span class="green">NATION</span><small>REPLAY CENTER</small></span>
+    </a>
+    <a class="admin-link" href="{{ url_for('admin_dashboard') if session.get('is_admin') else url_for('admin_login') }}">{{ 'REVIEW DESK' if session.get('is_admin') else 'ADMIN' }}</a>
+  </header>
+  <main>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}<div class="flash-stack" role="status">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer><span>BASHNATION CLASH COMMUNITY</span><span>PRIVATE REPLAY INTAKE · INDEPENDENT SERVICE</span></footer>
+</body>
+</html>

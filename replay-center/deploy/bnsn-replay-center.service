@@ -1,0 +1,23 @@
+[Unit]
+Description=BNSN Replay Center web application
+After=network.target
+
+[Service]
+Type=simple
+User=bnsn-replay
+Group=bnsn-replay
+WorkingDirectory=/opt/bnsn-replay-center
+EnvironmentFile=/etc/bnsn-replay-center.env
+ExecStart=/opt/bnsn-replay-center/venv/bin/gunicorn --workers 2 --threads 2 --bind 127.0.0.1:8017 --timeout 180 --graceful-timeout 30 --access-logfile - --error-logfile - app:app
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/bnsn-replay-center
+UMask=0027
+LimitNOFILE=4096
+
+[Install]
+WantedBy=multi-user.target
