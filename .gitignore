@@ -41,3 +41,5 @@ backups/
 
 # Preserve backup utility source
 !/operations/bash-nation-backup
+
+!/operations/cron-bash-nation-backup
