@@ -70,6 +70,22 @@ def classify_final(end_time, start):
     return "NEWLY COMPLETED WAR"
 
 
+def active_at_cutoff(row, cutoff):
+    try:
+        started = datetime.strptime(
+            row["start_time"], "%Y%m%dT%H%M%S.%fZ"
+        ).replace(tzinfo=timezone.utc)
+
+        ended = datetime.strptime(
+            row["end_time"], "%Y%m%dT%H%M%S.%fZ"
+        ).replace(tzinfo=timezone.utc)
+
+        return started <= cutoff < ended
+
+    except (ValueError, TypeError, KeyError, IndexError):
+        return False
+
+
 def war_updates(tag, name, path, start):
     print("\n" + "=" * 65)
     print(name, tag)
@@ -147,8 +163,13 @@ def war_updates(tag, name, path, start):
 
             if (
                 row["state"] == "warEnded"
-                and first_final
-                and in_period(first_final, start)
+                and (
+                    active_at_cutoff(row, start)
+                    or (
+                        first_final
+                        and in_period(first_final, start)
+                    )
+                )
             ):
                 finals.append((
                     row, own, enemy, war, first_final
@@ -174,7 +195,7 @@ def war_updates(tag, name, path, start):
                             seen, direction, attack
                         ))
 
-    print("\nNEWLY OBSERVED FINAL WAR RESULTS")
+    print("\nFINAL WAR RESULTS AND CONTINUING COVERAGE")
 
     if not finals:
         print("No newly observed final results.")
@@ -191,7 +212,12 @@ def war_updates(tag, name, path, start):
             classify_final(row["end_time"], start)
         )
         print("War:", row["war_tag"])
-        print("Final result first observed:", local(observed))
+        if active_at_cutoff(row, start):
+            print("Continuity: ACTIVE AT PREVIOUS CUTOFF")
+        if observed:
+            print("Final result first observed:", local(observed))
+        else:
+            print("Final observation time unavailable.")
         print("Scheduled end:", row["end_time"])
         print(
             "Destruction:",
@@ -259,6 +285,8 @@ def war_updates(tag, name, path, start):
             radar.attack_line(attack)
 
     print("\nCURRENT LIVE SCOREBOARDS")
+    print("Continuing battles and newly started wars.")
+    print("Included even without newly observed attacks.")
     print("Context only; not finalized results.")
 
     for row, own, enemy, war in live:
@@ -267,6 +295,43 @@ def war_updates(tag, name, path, start):
             "|", own["name"], own["stars"],
             "-", enemy["stars"], enemy["name"]
         )
+
+        if active_at_cutoff(row, start):
+            print("Continuity: CARRYOVER FROM PREVIOUS CUTOFF")
+        else:
+            print("Continuity: OTHER LIVE WAR CONTEXT")
+
+        size = war.get("teamSize", 0)
+        own_used = len(radar.extract(own, enemy, row))
+        enemy_used = len(radar.extract(enemy, own, row))
+
+        print("Our attacks:", own_used, "/", size)
+        print("Enemy attacks:", enemy_used, "/", size)
+        print("Our remaining:", max(0, size-own_used))
+        print("Enemy remaining:", max(0, size-enemy_used))
+
+        print(
+            "Destruction:",
+            own.get("destructionPercentage"),
+            "-",
+            enemy.get("destructionPercentage")
+        )
+
+        age = (NOW - timestamp(row["observed_at"])).total_seconds()
+
+        if not 0 <= age <= 900:
+            print("CAUTION: Live observation is stale.")
+
+        try:
+            deadline = datetime.strptime(
+                row["end_time"], "%Y%m%dT%H%M%S.%fZ"
+            ).replace(tzinfo=timezone.utc)
+
+            if deadline <= NOW:
+                print("CAUTION: Scheduled end passed; final result pending.")
+
+        except (ValueError, TypeError):
+            print("CAUTION: Scheduled end unverified.")
 
         print("Observed:", local(row["observed_at"]))
         print("Scheduled end:", row["end_time"])
@@ -520,6 +585,81 @@ def main():
                     tag, name, radar.FAMILY,
                     "roster_history", start
                 )
+
+
+    try:
+        import league_clinching
+        print(league_clinching.collect())
+    except Exception as exc:
+        print("WARNING: League clinching unavailable.",
+              type(exc).__name__)
+
+    try:
+        import league_clinching
+        print(league_clinching.collect())
+    except Exception as exc:
+        print("WARNING: League clinching unavailable.",
+              type(exc).__name__)
+
+    try:
+        import website_replay_intelligence as web_replays
+        print(web_replays.render(start, NOW))
+    except Exception as exc:
+        print(
+            "WARNING: Website replay report unavailable.",
+            type(exc).__name__
+        )
+
+    print("\n===== AROUND THE LEAGUE: SEASON CONTEXT =====")
+    print("Season-long scouting context.")
+    print("May include performances before the reporting period.")
+    print("Do not classify these automatically as new stories.")
+
+    try:
+
+        import around_the_league as atl
+
+        league_reports = atl.collect(
+            str(radar.SEASON)[:7]
+        )
+
+        if league_reports:
+            print(atl.render(league_reports))
+        else:
+            print("No league records available for this season.")
+
+    except Exception as exc:
+
+        print(
+            "WARNING: Around the League could not be generated.",
+            type(exc).__name__,
+            str(exc)
+        )
+
+    print("\\n===== ROAD TO GLORY: SEASON CONTEXT =====")
+    print("Current CWL race intelligence, not period-only results.")
+    print("Live standings and projections may change.")
+    print("Do not automatically classify as new stories.")
+
+    try:
+        import cwl_race_intelligence as race
+
+        race_reports = race.collect(
+            str(radar.SEASON)[:7]
+        )
+
+        if race_reports:
+            print(race.render(race_reports))
+        else:
+            print("No CWL race records available.")
+
+    except Exception as exc:
+        print(
+            "WARNING: Road to Glory could not be generated.",
+            type(exc).__name__,
+            str(exc)
+        )
+
 
     print("\n===== END OF BNSN NEWSROOM PACKAGE =====")
 

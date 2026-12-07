@@ -69,6 +69,11 @@ def special():
 
 def replays():
     section(
+        "WEBSITE REPLAY SUBMISSIONS",
+        "website_replay_intelligence.py"
+    )
+
+    section(
         "REPLAY REQUESTS",
         "replay_scout.py",
         "--report"
@@ -192,7 +197,7 @@ def main():
 
     for flag in (
         "cwl", "family", "power", "pulse",
-        "special", "records", "replays"
+        "special", "records", "replays", "league"
     ):
         options.add_argument(
             "--" + flag, action="store_true"
@@ -231,6 +236,23 @@ def main():
 
         radar.clan_report(
             "#YOURCLANTAG", "#BashNation", radar.MAIN
+        )
+
+
+    elif args.league:
+
+        section(
+            "AROUND THE LEAGUE",
+            "around_the_league.py",
+            "--season",
+            str(radar.SEASON)[:7]
+        )
+
+        section(
+            "CWL ROAD TO GLORY",
+            "cwl_race_intelligence.py",
+            "--season",
+            str(radar.SEASON)[:7]
         )
 
     elif args.family:
@@ -280,6 +302,10 @@ def main():
         parser.error("Select a report option.")
 
     print("\n===== END OF BNSN NEWSROOM PACKAGE =====")
+
+    section("LEAGUE-WIDE CLINCHING", "league_clinching.py")
+
+    section("LEAGUE-WIDE CLINCHING", "league_clinching.py")
 
 
 if __name__ == "__main__":

@@ -626,6 +626,15 @@ live_feed.register(bot, war_group, CLAN_TAG)
 import family_feed
 family_feed.register(bot, war_group)
 
+import opponent_commands
+
+opponent_commands.register(war_group)
+
+import family_command_center
+family_command_center.register(war_group)
+
+
+
 import stats_commands
 stats_commands.register(bot)
 

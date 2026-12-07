@@ -224,8 +224,18 @@ echo
 
 section "BNSN REPLAY REQUESTS" replay_scout.py --report
 
+section "WEBSITE REPLAY SUBMISSIONS" website_replay_intelligence.py
+
 
 section "AROUND THE FAMILY" family_intelligence.py --report
+
+section "AROUND THE LEAGUE" around_the_league.py
+
+section "CWL ROAD TO GLORY" cwl_race_intelligence.py
+
+section "LEAGUE-WIDE CLINCHING" league_clinching.py
+
+section "LEAGUE-WIDE CLINCHING" league_clinching.py
 
 
 section "CWL SPECIAL INTEREST" special_intelligence.py --report
