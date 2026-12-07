@@ -1,2 +1,2 @@
-7,37 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/family.lock /usr/bin/flock -n data/special/bash_cwl.lock .venv/bin/python special_intelligence.py >> data/special/cwl.log 2>&1
+2-57/5 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/family.lock /usr/bin/flock -n data/special/bash_cwl.lock .venv/bin/python special_intelligence.py >> data/special/cwl.log 2>&1
 22 */6 * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/special/bash_cwl.lock .venv/bin/python special_intelligence.py --profiles >> data/special/profiles.log 2>&1

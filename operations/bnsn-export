@@ -235,7 +235,7 @@ section "CWL ROAD TO GLORY" cwl_race_intelligence.py
 
 section "LEAGUE-WIDE CLINCHING" league_clinching.py
 
-section "LEAGUE-WIDE CLINCHING" league_clinching.py
+section "ROUND-END SCENARIOS" cwl_scenario_report.py
 
 
 section "CWL SPECIAL INTEREST" special_intelligence.py --report

@@ -97,16 +97,41 @@ def clinched(a, b):
     return None
 
 
+def clinching_result(a, b, da=None, db=None):
+    winner = clinched(a, b)
+
+    if winner is not None:
+        return winner, "STARS"
+
+    if da is not None and db is not None:
+
+        if (
+            a[1] == 0
+            and a[0] >= b[2]
+            and da["current"] > db["ceiling"] + 0.000001
+        ):
+            return 0, "DESTRUCTION"
+
+        if (
+            b[1] == 0
+            and b[0] >= a[2]
+            and db["current"] > da["ceiling"] + 0.000001
+        ):
+            return 1, "DESTRUCTION"
+
+    return None, None
+
+
 def collect():
     now = datetime.now(timezone.utc)
     season = now.astimezone(EASTERN).strftime("%Y-%m")
 
     lines = [
         "===== BNSN | LEAGUE-WIDE CLINCHING =====",
-        "Mathematical star-based clinching.",
+        "Mathematical star and destruction clinching.",
         "Secured bonuses are NOT official awards.",
         "Effective standings include secured bonuses.",
-        "Destruction-only clinches are not inferred.",
+        "Destruction clinches require a secured star floor.",
         "No additional API calls.",
     ]
 
@@ -233,9 +258,10 @@ def collect():
                         observed = time_value(row["observed_at"])
                         ends = time_value(row["end_time"])
 
-                        age = (now - observed).total_seconds()
+                        checked_at = datetime.now(timezone.utc)
+                        age = (checked_at - observed).total_seconds()
 
-                        fresh = 0 <= age <= 900 and ends > now
+                        fresh = 0 <= age <= 900 and ends > checked_at
 
                         out()
                         out(
@@ -255,18 +281,52 @@ def collect():
                             out("Secured bonus withheld pending refresh.")
                             continue
 
-                        winner = clinched(av, bv)
+                        winner, reason = clinching_result(
+                            av, bv
+                        )
+
+                        if winner is None:
+                            try:
+                                import destruction_intelligence as di
+
+                                da = di.assess(
+                                    a, b, size, allowance
+                                )
+
+                                dbv = di.assess(
+                                    b, a, size, allowance
+                                )
+
+                                winner, reason = clinching_result(
+                                    av, bv, da, dbv
+                                )
+
+                            except Exception as exc:
+                                out(
+                                    "WARNING: Destruction validation failed:",
+                                    row["war_tag"],
+                                    type(exc).__name__
+                                )
+
 
                         if winner is not None:
                             team = (a, b)[winner]
                             totals[team["tag"]]["secured"] += 10
                             secured_wars += 1
 
-                            out("STATUS: CLINCHED -", team["name"])
+                            if reason == "STARS":
+                                out("STATUS: CLINCHED -", team["name"])
+                            else:
+                                out(
+                                    "STATUS: CLINCHED ON DESTRUCTION -",
+                                    team["name"]
+                                )
+
+                            out("Clinching basis:", reason)
                             out("Secured victory bonus: +10")
                             out("Awaiting official finalization.")
                         else:
-                            out("STATUS: NOT CLINCHED ON STARS")
+                            out("STATUS: NOT YET CLINCHED")
 
                     except Exception as exc:
                         issues += 1

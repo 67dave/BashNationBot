@@ -6,10 +6,11 @@ from datetime import datetime, timezone
 from contextlib import closing
 
 import league_clinching as lc
+import destruction_intelligence as di
 import cwl_race_intelligence as race
 
 
-def options(a, b, ad, bd):
+def options(a, b, ad, bd, da=None, db=None):
     """Conservative attainable point combinations."""
     result = set()
 
@@ -18,6 +19,16 @@ def options(a, b, ad, bd):
             if x > y:
                 result.add((x + 10, y, "A"))
             elif y > x:
+                result.add((x, y + 10, "B"))
+            elif (
+                da is not None and db is not None
+                and da.get("floor", 0) > db["ceiling"] + 0.000001
+            ):
+                result.add((x + 10, y, "A"))
+            elif (
+                da is not None and db is not None
+                and db.get("floor", 0) > da["ceiling"] + 0.000001
+            ):
                 result.add((x, y + 10, "B"))
             elif a[1] == b[1] == 0:
                 if ad > bd:
@@ -37,7 +48,7 @@ def options(a, b, ad, bd):
     return result
 
 
-def bounds(base, matches, target):
+def bounds(base, matches, target, totals=None):
     own = next(m for m in matches if target in m[:2])
     other = [m for m in matches if m is not own]
 
@@ -46,6 +57,23 @@ def bounds(base, matches, target):
     cache = {}
 
     a, b = own[:2]
+
+    tie_min = {}
+    tie_max = {}
+
+    for rival in base:
+        tie_min[rival] = 0
+        tie_max[rival] = 1
+
+        if totals is not None:
+            status = di.compare(
+                totals[target], totals[rival]
+            )
+
+            if status.startswith("A SECURED"):
+                tie_max[rival] = 0
+            elif status.startswith("B SECURED"):
+                tie_min[rival] = 1
 
     own_scores = set()
 
@@ -58,6 +86,8 @@ def bounds(base, matches, target):
             rival = base[a] + x
 
         own_scores.add((score, rival))
+
+    opponent = b if target == a else a
 
     for score, rival in own_scores:
 
@@ -75,12 +105,12 @@ def bounds(base, matches, target):
 
                     minimum = min(
                         minimum,
-                        int(cu > score) + int(dv > score)
+                        int(cu > score or (cu == score and tie_min[c])) + int(dv > score or (dv == score and tie_min[d]))
                     )
 
                     maximum = max(
                         maximum,
-                        int(cu >= score) + int(dv >= score)
+                        int(cu > score or (cu == score and tie_max[c])) + int(dv > score or (dv == score and tie_max[d]))
                     )
 
                     if minimum == 0 and maximum == 2:
@@ -95,15 +125,175 @@ def bounds(base, matches, target):
 
         best = min(
             best,
-            1 + int(rival > score) + low
+            1 + int(rival > score or (rival == score and tie_min[opponent])) + low
         )
 
         worst = max(
             worst,
-            1 + int(rival >= score) + high
+            1 + int(rival > score or (rival == score and tie_max[opponent])) + high
         )
 
     return best, worst
+
+
+def critical_thresholds(base, matches, target, names):
+    scores = {tag: set() for tag in base}
+
+    for a, b, outcomes in matches:
+        for x, y, _ in outcomes:
+            scores[a].add(base[a] + x)
+            scores[b].add(base[b] + y)
+
+    low = min(scores[target])
+    high = max(scores[target])
+
+    lines = [
+        f"Our round-end league points: {low} - {high}"
+    ]
+
+    for rival in sorted(
+        scores,
+        key=lambda t: -max(scores[t])
+    ):
+        if rival == target:
+            continue
+
+        rmin = min(scores[rival])
+        rmax = max(scores[rival])
+
+        if rmax < low:
+            status = "GUARANTEED BELOW US"
+        elif rmin > high:
+            status = "GUARANTEED ABOVE US"
+        else:
+            status = "POSITION MAY DEPEND ON RESULTS"
+
+        lines.append(
+            f"{names[rival]} | Points: "
+            f"{rmin}-{rmax} | {status}"
+        )
+
+        if rmax < low or rmin > high:
+            continue
+
+        if low == high:
+            lines.append(
+                f"  Below us: {low-1} or fewer"
+                f" | Tie: {low}"
+                f" | Above us: {low+1} or more"
+            )
+
+            for a, b, outcomes in matches:
+                if rival not in (a, b):
+                    continue
+
+                for outcome in ("WIN", "LOSS", "DRAW"):
+                    possible = set()
+
+                    for x, y, winner in outcomes:
+                        side = "A" if rival == a else "B"
+
+                        result = (
+                            "DRAW" if winner == "DRAW"
+                            else "WIN" if winner == side
+                            else "LOSS"
+                        )
+
+                        if result == outcome:
+                            points = x if rival == a else y
+                            possible.add(
+                                points - 10 * int(result == "WIN")
+                            )
+
+                    if not possible:
+                        continue
+
+                    threshold = (
+                        low - base[rival]
+                        - 10 * int(outcome == "WIN")
+                    )
+
+                    above = [
+                        n for n in possible if n > threshold
+                    ]
+
+                    tie = threshold in possible
+
+                    if above:
+                        detail = (
+                            f"Overtake from {min(above)} "
+                            "battle stars"
+                        )
+                    else:
+                        detail = "Cannot overtake on stars"
+
+                    if tie:
+                        detail += (
+                            f"; league tie at "
+                            f"{threshold} battle stars"
+                        )
+
+                    lines.append(
+                        f"  {outcome}: {detail}"
+                    )
+
+        else:
+            lines.append(
+                f"  To guarantee finishing above us: "
+                f"{high+1} league points"
+            )
+            lines.append(
+                f"  League tie possible only within "
+                f"our {low}-{high} point range"
+            )
+
+    return lines
+
+
+def destruction_bounds(base, live):
+    return {
+        tag: {
+            "current": base[tag] + live[tag]["current"],
+            "floor": base[tag] + live[tag]["floor"],
+            "ceiling": base[tag] + live[tag]["ceiling"]
+        }
+        for tag in base
+    }
+
+
+def destruction_report(target, names, totals):
+    own = totals[target]
+
+    lines = [
+        "CUMULATIVE DESTRUCTION TIEBREAKERS",
+        f"Our destruction range: "
+        f"{own['floor']:.4f} - {own['ceiling']:.4f}"
+    ]
+
+    for rival in sorted(
+        totals,
+        key=lambda t: -totals[t]["ceiling"]
+    ):
+        if rival == target:
+            continue
+
+        other = totals[rival]
+        status = di.compare(own, other)
+
+        if status.startswith("A SECURED"):
+            label = "OUR TIEBREAKER ADVANTAGE SECURED"
+        elif status.startswith("B SECURED"):
+            label = "RIVAL TIEBREAKER ADVANTAGE SECURED"
+        else:
+            label = "TIEBREAKER UNRESOLVED"
+
+        lines.append(
+            f"{names[rival]} | "
+            f"Destruction: {other['floor']:.4f}"
+            f"-{other['ceiling']:.4f} | {label}"
+        )
+
+    return lines
 
 
 def collect():
@@ -199,6 +389,11 @@ def collect():
                         raise ValueError("Incomplete round archive")
 
                     base = dict.fromkeys(names, 0)
+                    destruction_base = dict.fromkeys(names, 0.0)
+                    destruction_live = {}
+                    destruction_valid = True
+                    destruction_sizes = set()
+
                     matches = []
                     seen = set()
                     round_members = {}
@@ -244,6 +439,28 @@ def collect():
                         av = lc.assess(a, b, size, allowance)
                         bv = lc.assess(b, a, size, allowance)
 
+                        destruction_sizes.add(size)
+
+                        try:
+                            da = di.assess(a, b, size, allowance)
+                            dbv = di.assess(b, a, size, allowance)
+
+                            if number < rnd:
+                                destruction_base[at] += da["current"]
+                                destruction_base[bt] += dbv["current"]
+                            else:
+                                if row["state"] == "warEnded":
+                                    da["ceiling"] = da["current"]
+                                    da["floor"] = da["current"]
+                                    dbv["ceiling"] = dbv["current"]
+                                    dbv["floor"] = dbv["current"]
+
+                                destruction_live[at] = da
+                                destruction_live[bt] = dbv
+
+                        except Exception:
+                            destruction_valid = False
+
                         ad = a["destructionPercentage"]
                         bd = b["destructionPercentage"]
 
@@ -276,16 +493,25 @@ def collect():
                                 )
 
                             age = (
-                                now - lc.time_value(row["observed_at"])
+                                datetime.now(timezone.utc)
+                                - lc.time_value(row["observed_at"])
                             ).total_seconds()
 
                             if not 0 <= age <= 900:
-                                raise ValueError("Stale live observation")
+                                raise ValueError(
+                                    f"Invalid observation age: "
+                                    f"{row['war_tag']} | "
+                                    f"{age:.1f} seconds"
+                                )
 
                             if lc.time_value(row["end_time"]) <= now:
                                 raise ValueError("Awaiting final result")
 
-                            outcomes = options(av, bv, ad, bd)
+                            outcomes = options(
+                                av, bv, ad, bd,
+                                destruction_live.get(at),
+                                destruction_live.get(bt)
+                            )
 
                         else:
                             raise ValueError("Round not fully started")
@@ -303,12 +529,24 @@ def collect():
                         if round_members.get(number) != set(names):
                             raise ValueError("Incomplete earlier round")
 
+                    totals = None
+
+                    if (
+                        destruction_valid
+                        and len(destruction_sizes) == 1
+                        and set(destruction_live) == set(names)
+                    ):
+                        totals = destruction_bounds(
+                            destruction_base,
+                            destruction_live
+                        )
+
                     out("Round:", rnd)
 
                     for tag in tracked:
                         name, league, target, _ = race.CLANS[tag]
 
-                        lo, hi = bounds(base, matches, tag)
+                        lo, hi = bounds(base, matches, tag, totals)
 
                         out()
                         out(name, "|", league)
@@ -321,6 +559,28 @@ def collect():
                             out("TARGET POSITION UNREACHABLE THIS ROUND")
                         else:
                             out("TARGET POSITION STILL UNDECIDED")
+
+                        if totals is not None:
+                            for line in destruction_report(
+                                tag, names, totals
+                            ):
+                                out(line)
+                        else:
+                            out(
+                                "WARNING: Cumulative destruction "
+                                "analysis unavailable."
+                            )
+
+                        out()
+
+                        out("CRITICAL STAR THRESHOLDS")
+
+                        for line in critical_thresholds(
+                            base, matches, tag, names
+                        ):
+                            out(line)
+
+                        out()
 
                         out("RIVAL RESULT DEPENDENCIES")
 
@@ -355,7 +615,7 @@ def collect():
                                 ]
 
                                 low, high = bounds(
-                                    base, scenario, tag
+                                    base, scenario, tag, totals
                                 )
 
                                 label = (

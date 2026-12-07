@@ -595,10 +595,10 @@ def main():
               type(exc).__name__)
 
     try:
-        import league_clinching
-        print(league_clinching.collect())
+        import cwl_scenario_report
+        print(cwl_scenario_report.render())
     except Exception as exc:
-        print("WARNING: League clinching unavailable.",
+        print("WARNING: Round-end scenarios unavailable.",
               type(exc).__name__)
 
     try:

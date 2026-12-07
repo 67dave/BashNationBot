@@ -305,7 +305,7 @@ def main():
 
     section("LEAGUE-WIDE CLINCHING", "league_clinching.py")
 
-    section("LEAGUE-WIDE CLINCHING", "league_clinching.py")
+    section("ROUND-END SCENARIOS", "cwl_scenario_report.py")
 
 
 if __name__ == "__main__":
