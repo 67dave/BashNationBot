@@ -1,0 +1,1 @@
+13,43 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/world_collection/collector.lock /usr/bin/timeout 180s /usr/bin/nice -n 10 .venv/bin/python world_collector.py --collect >> data/world_collection/collector.log 2>&1

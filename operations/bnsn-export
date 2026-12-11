@@ -243,6 +243,8 @@ section "BNSN REPLAY REQUESTS" replay_scout.py --report
 section "WEBSITE REPLAY SUBMISSIONS" website_replay_intelligence.py
 
 
+section "REGULAR WAR INTELLIGENCE" regular_war_intelligence.py
+
 section "AROUND THE FAMILY" family_intelligence.py --report
 
 section "AROUND THE LEAGUE" around_the_league.py

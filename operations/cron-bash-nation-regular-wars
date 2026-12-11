@@ -1,0 +1,1 @@
+1-56/5 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/regular_wars/collector.lock .venv/bin/python regular_war_intelligence.py --collect >> data/regular_wars/collector.log 2>&1
