@@ -47,6 +47,9 @@ def collect(season=None):
 
             db.row_factory = sqlite3.Row
 
+            # Consistent read snapshot for this database.
+            db.execute("BEGIN")
+
             groups = db.execute("""
                 SELECT * FROM family_groups
                 WHERE substr(season,1,7)=?
@@ -85,6 +88,31 @@ def collect(season=None):
                 )).fetchall()
 
                 issues = []
+
+                observations = []
+
+                for source_row in rows:
+                    source_war = json.loads(
+                        source_row["raw_json"]
+                    )
+
+                    observations.append({
+                        "war_tag": source_row["war_tag"],
+                        "round": source_row["round_number"],
+                        "state": source_row["state"],
+                        "observed_at": source_row["observed_at"],
+                        "start_time": source_war.get("startTime"),
+                        "end_time": source_war.get("endTime")
+                    })
+
+                source_evidence = {
+                    "group_id": group["group_id"],
+                    "database": str(path.relative_to(ROOT)),
+                    "group_observed_at": group["observed_at"],
+                    "expected_released_wars": len(expected),
+                    "archived_wars": len(rows),
+                    "war_observations": observations
+                }
 
                 missing = expected - {
                     row["war_tag"] for row in rows
@@ -245,6 +273,16 @@ def collect(season=None):
                                     >= enemy["stars"]
                                 ) else 0
 
+                                t.setdefault(
+                                    "war_capacity", {}
+                                )[enemy["tag"]] = {
+                                    "round": row["round_number"],
+                                    "state": "inWar",
+                                    "minimum": own["stars"],
+                                    "maximum": own["stars"] + possible_gain,
+                                    "bonus": bonus
+                                }
+
                                 t["live_extra"] += (
                                     possible_gain + bonus
                                 )
@@ -267,6 +305,17 @@ def collect(season=None):
                                 ):
                                     t["stale_live"] += 1
 
+                            if state == "preparation":
+                                t.setdefault(
+                                    "war_capacity", {}
+                                )[enemy["tag"]] = {
+                                    "round": row["round_number"],
+                                    "state": "preparation",
+                                    "minimum": 0,
+                                    "maximum": 3 * size,
+                                    "bonus": 10
+                                }
+
                             if state != "warEnded":
                                 t["opponents"].append((
                                     row["round_number"],
@@ -286,7 +335,8 @@ def collect(season=None):
 
                 if issues:
                     results.append({
-                        "tracked": tracked,
+                        "source_evidence": source_evidence,
+                    "tracked": tracked,
                         "season": season,
                         "issues": issues
                     })
@@ -391,6 +441,7 @@ def collect(season=None):
                     )
 
                 results.append({
+                    "source_evidence": source_evidence,
                     "tracked": tracked,
                     "season": season,
                     "teams": teams,
@@ -421,23 +472,36 @@ def rank_bounds(teams, tag):
     return best, worst
 
 
-def joint_guarantee(teams, target, places, live_bonus):
-    rivals = [tag for tag in teams if tag != target]
+def joint_guarantee(
+    teams, target, places, live_bonus, caps=None
+):
+    caps = caps or {}
+    rivals = [t for t in teams if t != target]
 
     if len(rivals) < places:
         return 0, []
+
+    def effective(t):
+        maximum = teams[t]["maximum"]
+        return min(maximum, caps.get(t, maximum))
 
     strongest = -1
     limiting = []
 
     for group in combinations(rivals, places):
-        total = sum(
-            teams[tag]["maximum"] for tag in group
+
+        raw_total = sum(
+            teams[t]["maximum"] for t in group
+        )
+
+        capped_total = sum(
+            effective(t) for t in group
         )
 
         shared = 0
 
         for a, b in combinations(group, 2):
+
             if b in teams[a]["completed_opponents"]:
                 continue
 
@@ -445,24 +509,68 @@ def joint_guarantee(teams, target, places, live_bonus):
             ba = live_bonus.get((b, a), 10)
 
             if ab == ba == 10:
-                total -= 10
                 shared += 1
 
+        total = min(
+            capped_total,
+            raw_total - 10 * shared
+        )
+
         ceiling = min(
-            min(teams[t]["maximum"] for t in group),
+            min(effective(t) for t in group),
             total // places
         )
 
         if ceiling > strongest:
             strongest = ceiling
             limiting = [(group, shared)]
+
         elif ceiling == strongest:
             limiting.append((group, shared))
 
     return strongest + 1, limiting
 
 
+
+# BNSN v0.19K-B
+def report_objective_status(r, tag, places):
+    from cwl_qualification import objective
+    return objective(r, tag, places)["status"]
+
+
+def resolved_objective_message(r, tag, places, label):
+    status = report_objective_status(r, tag, places)
+
+    messages = {
+        "CLINCHED": (
+            "Objective mathematically secured. "
+            "No additional qualification scenarios required."
+        ),
+        "ELIMINATED": (
+            "Objective mathematically eliminated. "
+            "No remaining qualification paths."
+        ),
+        "UNVERIFIED": (
+            "Qualification scenarios withheld pending "
+            "validated data."
+        ),
+        "NOT_APPLICABLE": (
+            "Objective does not apply."
+        ),
+    }
+
+    if status in messages:
+        return [label, messages[status]]
+
+    return None
+
+
 def joint_report(r, tag, places, label):
+
+    resolved = resolved_objective_message(r, tag, places, label)
+    if resolved is not None:
+        return resolved
+
     teams = r["teams"]
     own = teams[tag]
 
@@ -528,6 +636,11 @@ def joint_report(r, tag, places, label):
 
 
 def conditional_victory_report(r, tag, places, label):
+
+    resolved = resolved_objective_message(r, tag, places, label)
+    if resolved is not None:
+        return resolved
+
     """Guarantee bounds conditional on winning unfinished wars."""
 
     teams = r["teams"]
@@ -623,6 +736,11 @@ def conditional_victory_report(r, tag, places, label):
 
 
 def rival_results_report(r, tag, places, label):
+
+    resolved = resolved_objective_message(r, tag, places, label)
+    if resolved is not None:
+        return resolved
+
     teams = r["teams"]
 
     adjusted = {
@@ -762,6 +880,11 @@ def rival_results_report(r, tag, places, label):
 
 
 def critical_rival_limits(r, tag, places, label):
+
+    resolved = resolved_objective_message(r, tag, places, label)
+    if resolved is not None:
+        return resolved
+
     teams = r["teams"]
     own = teams[tag]
 
@@ -824,15 +947,9 @@ def critical_rival_limits(r, tag, places, label):
         if capacity == 0:
             continue
 
-        test = {
-            t: dict(data)
-            for t, data in adjusted.items()
-        }
-
-        test[rival]["maximum"] = minimum
-
         threshold, _ = joint_guarantee(
-            test, tag, places, bonuses
+            adjusted, tag, places, bonuses,
+            caps={rival: minimum}
         )
 
         if threshold > target:
@@ -843,10 +960,9 @@ def critical_rival_limits(r, tag, places, label):
         while lo < hi:
             mid = (lo+hi)//2
 
-            test[rival]["maximum"] = ceiling-mid
-
             threshold, _ = joint_guarantee(
-                test, tag, places, bonuses
+                adjusted, tag, places, bonuses,
+                caps={rival: ceiling-mid}
             )
 
             if threshold <= target:
@@ -895,11 +1011,359 @@ def critical_rival_limits(r, tag, places, label):
     return lines
 
 
+def combined_rival_watch(r, tag, places, label):
+
+    resolved = resolved_objective_message(r, tag, places, label)
+    if resolved is not None:
+        return resolved
+
+    teams = r["teams"]
+    own = teams[tag]
+
+    adjusted = {
+        t: dict(data)
+        for t, data in teams.items()
+    }
+
+    bonuses = dict(r["live_bonus"])
+    rivals = [t for t in teams if t != tag]
+
+    assumed_wins = []
+    excluded_wins = []
+
+    for rival in rivals:
+
+        if rival in own["completed_opponents"]:
+            continue
+
+        if bonuses.get((tag, rival), 10) == 0:
+            excluded_wins.append(teams[rival]["name"])
+            continue
+
+        assumed_wins.append(teams[rival]["name"])
+
+        adjusted[rival]["maximum"] -= (
+            bonuses.get((rival, tag), 10)
+        )
+
+        bonuses[(rival, tag)] = 0
+
+    baseline, _ = joint_guarantee(
+        adjusted, tag, places, bonuses
+    )
+
+    target = own["maximum"]
+
+    lines = [
+        label,
+        "Assumed victories: "
+        + (", ".join(assumed_wins) or "None"),
+        "Victories excluded by star bounds: "
+        + (", ".join(excluded_wins) or "None"),
+        f"Maximum season points: {target}",
+        f"Conditional guarantee threshold: {baseline}"
+    ]
+
+    events = []
+
+    for a, b in combinations(rivals, 2):
+
+        if b in teams[a]["completed_opponents"]:
+            continue
+
+        ab = bonuses.get((a, b), 10)
+        ba = bonuses.get((b, a), 10)
+
+        if not (ab and ba):
+            continue
+
+        events.extend([
+            (a, b, "A"),
+            (a, b, "B"),
+            (a, b, "DRAW")
+        ])
+
+    def describe(event):
+        a, b, result = event
+
+        winner = (
+            teams[a]["name"] + " wins"
+            if result == "A"
+            else teams[b]["name"] + " wins"
+            if result == "B"
+            else "Draw"
+        )
+
+        return (
+            teams[a]["name"] + " vs "
+            + teams[b]["name"] + " | " + winner
+        )
+
+    def evaluate(selected):
+        test = {
+            t: dict(data)
+            for t, data in adjusted.items()
+        }
+
+        test_bonus = dict(bonuses)
+        used = set()
+
+        for a, b, result in selected:
+
+            pair = frozenset((a, b))
+
+            if pair in used:
+                return None
+
+            used.add(pair)
+
+            if result != "A":
+                test[a]["maximum"] -= (
+                    test_bonus.get((a, b), 10)
+                )
+                test_bonus[(a, b)] = 0
+
+            if result != "B":
+                test[b]["maximum"] -= (
+                    test_bonus.get((b, a), 10)
+                )
+                test_bonus[(b, a)] = 0
+
+        if any(
+            t["maximum"] < t["current"]
+            for t in test.values()
+        ):
+            return None
+
+        threshold, _ = joint_guarantee(
+            test, tag, places, test_bonus
+        )
+
+        return threshold
+
+    for count in (1, 2):
+
+        candidates = []
+
+        for selected in combinations(events, count):
+
+            threshold = evaluate(selected)
+
+            if threshold is None:
+                continue
+
+            if threshold >= baseline:
+                continue
+
+            candidates.append((
+                threshold,
+                tuple(describe(e) for e in selected)
+            ))
+
+        candidates.sort()
+
+        lines.append(
+            f"BEST {count}-RESULT SCENARIOS"
+        )
+
+        for threshold, descriptions in candidates[:5]:
+
+            for description in descriptions:
+                lines.append("  " + description)
+
+            lines.append(
+                f"  Revised guarantee: {threshold}"
+                f" | Improvement: {baseline-threshold}"
+            )
+
+            lines.append(
+                "  Remaining guarantee gap: "
+                + str(max(0, threshold-target))
+            )
+
+        if not candidates:
+            lines.append(
+                "  No improving combination identified."
+            )
+
+    lines.append(
+        "Conditional bonus-only bounds; "
+        "hypothetical outcomes are not proven attainable."
+    )
+
+    return lines
+
+
+def allocate_war_targets(wars, required):
+
+    minimum = sum(w["minimum"] for w in wars)
+    maximum = sum(w["maximum"] for w in wars)
+
+    if required > maximum:
+        return None
+
+    targets = [w["minimum"] for w in wars]
+
+    while sum(targets) < required:
+        available = [
+            i for i, w in enumerate(wars)
+            if targets[i] < w["maximum"]
+        ]
+
+        i = min(available, key=lambda i: targets[i])
+        targets[i] += 1
+
+    return [
+        {
+            "minimum_required": max(
+                w["minimum"],
+                required - (maximum - w["maximum"])
+            ),
+            "balanced_target": targets[i],
+            "maximum": w["maximum"]
+        }
+        for i, w in enumerate(wars)
+    ]
+
+
+def individual_war_targets(r, tag, places, label):
+
+    resolved = resolved_objective_message(r, tag, places, label)
+    if resolved is not None:
+        return resolved
+
+
+    teams = r["teams"]
+    own = teams[tag]
+
+    adjusted = {
+        t: dict(data)
+        for t, data in teams.items()
+    }
+
+    bonuses = dict(r["live_bonus"])
+    wars = []
+
+    for rival in teams:
+
+        if rival == tag:
+            continue
+
+        if rival in own["completed_opponents"]:
+            continue
+
+        w = dict(own.get(
+            "war_capacity", {}
+        ).get(rival, {
+            "round": None,
+            "state": "unreleased",
+            "minimum": 0,
+            "maximum": 3 * r["size"],
+            "bonus": 10
+        }))
+
+        w["name"] = teams[rival]["name"]
+        wars.append(w)
+
+        if w["bonus"]:
+            adjusted[rival]["maximum"] -= (
+                bonuses.get((rival, tag), 10)
+            )
+            bonuses[(rival, tag)] = 0
+
+    wars.sort(key=lambda w: (
+        w["round"] is None,
+        w["round"] or 0,
+        w["name"]
+    ))
+
+    threshold, _ = joint_guarantee(
+        adjusted, tag, places, bonuses
+    )
+
+    assumed_bonus = sum(w["bonus"] for w in wars)
+
+    capacity = (
+        own["final"] + assumed_bonus
+        + sum(w["maximum"] for w in wars)
+    )
+
+    lines = [
+        label,
+        "Assumption: Win every unfinished war "
+        "where a victory is not excluded by star bounds.",
+        f"Finalized season points: {own['final']}",
+        f"Assumed remaining victory bonuses: {assumed_bonus}",
+        f"Conditional guarantee threshold: {threshold}",
+        f"Maximum season points: {capacity}"
+    ]
+
+    if capacity != own["maximum"]:
+        return lines + [
+            "WARNING: Individual war capacity "
+            "does not reconcile with season ceiling."
+        ]
+
+    for w in wars:
+        rnd = w["round"]
+        prefix = f"Round {rnd}" if rnd else "Unreleased round"
+
+        lines.append(
+            f"{prefix} | {w['name']}"
+            f" | {w['state']}"
+            f" | Battle stars: {w['minimum']}-{w['maximum']}"
+            f" | Available bonus: {w['bonus']}"
+        )
+
+    required = max(
+        0, threshold-own["final"]-assumed_bonus
+    )
+
+    allocations = allocate_war_targets(wars, required)
+
+    if allocations is None:
+        lines.append(
+            f"Guarantee exceeds scoring capacity "
+            f"by {threshold-capacity} league points."
+        )
+        lines.append(
+            "A lower conditional threshold or favorable "
+            "rival scoring is needed for this guarantee."
+        )
+    else:
+        lines.append(
+            f"Required remaining battle stars: {required}"
+        )
+
+        for w, a in zip(wars, allocations):
+            lines.append(
+                f"  {w['name']}"
+                f" | Minimum required: {a['minimum_required']}"
+                f" | Balanced target: {a['balanced_target']}"
+                f" | Maximum: {a['maximum']}"
+            )
+
+        lines.append(
+            "Balanced targets are one arithmetic allocation."
+        )
+
+    lines.append(
+        "Conditional scoring bounds, not predictions "
+        "or proof that all assumed victories are attainable."
+    )
+
+    return lines
+
+
 def render(results):
     lines = [
         "===== BNSN | CWL ROAD TO GLORY =====",
         "Promotion, championship and survival intelligence.",
         "Live stars are provisional; current points include secured star-based victory bonuses.",
+        "SCORING BASIS: EFFECTIVE LEAGUE POINTS",
+        "Effective points include finalized points, live stars and secured live bonuses.",
+        "Not historical completed-round standings.",
+        "For round-end ranks, use FINALIZED ROUND STANDINGS.",
         "Rank bounds are conservative, not exact simulations.",
         "Open rank bounds do not prove a feasible outcome.",
         "Live observations may change before publication.",
@@ -1003,19 +1467,32 @@ def render(results):
             out("Target:", target)
             out("Qualifying places:", promotion)
 
-            if worst <= promotion:
+            primary_status = report_objective_status(
+                r, tag, promotion
+            )
+
+            if primary_status == "CLINCHED":
                 out("TARGET STATUS: CLINCHED ON POINTS")
-            elif best > promotion:
+            elif primary_status == "ELIMINATED":
                 out("TARGET STATUS: MATHEMATICALLY ELIMINATED")
+            elif primary_status == "UNVERIFIED":
+                out("TARGET STATUS: UNVERIFIED")
             else:
                 out("TARGET STATUS: NOT ELIMINATED BY CURRENT BOUNDS")
 
+            safety_status = (
+                report_objective_status(r, tag, safe_rank)
+                if demotion else "NOT_APPLICABLE"
+            )
+
             if not demotion:
                 out("RELEGATION: NO DEMOTION SLOTS")
-            elif worst <= safe_rank:
+            elif safety_status == "CLINCHED":
                 out("RELEGATION: MATHEMATICALLY SAFE")
-            elif best > safe_rank:
+            elif safety_status == "ELIMINATED":
                 out("RELEGATION: UNAVOIDABLE ON POINTS")
+            elif safety_status == "UNVERIFIED":
+                out("RELEGATION: UNVERIFIED")
             else:
                 out("RELEGATION: NOT YET MATHEMATICALLY SAFE")
 
@@ -1047,7 +1524,10 @@ def render(results):
                     guarantee
                 )
 
-                if guarantee > own["maximum"]:
+                if (
+                    primary_status == "CONTENDING"
+                    and guarantee > own["maximum"]
+                ):
                     out(
                         "A guaranteed finish using this "
                         "conservative test is not achievable; "
@@ -1062,7 +1542,17 @@ def render(results):
                     own["current"]-safety_boundary
                 )
 
-            if len(rivals) >= promotion:
+            if primary_status != "CONTENDING":
+                out("\nCONSERVATIVE QUALIFICATION PATH")
+                for line in resolved_objective_message(
+                    r, tag, promotion, "PRIMARY TARGET"
+                ) or []:
+                    out(line)
+
+            if (
+                len(rivals) >= promotion
+                and primary_status == "CONTENDING"
+            ):
                 out("\nCONSERVATIVE QUALIFICATION PATH")
 
                 required = max(
@@ -1236,6 +1726,62 @@ def render(results):
                 if demotion:
                     out()
                     for line in critical_rival_limits(
+                        r, tag, safe_rank, "RELEGATION SAFETY"
+                    ):
+                        out(line)
+
+            out()
+            out("COMBINED RIVAL RESULTS WATCH")
+
+            if any(t["stale_live"] for t in teams.values()):
+                out(
+                    "WARNING: Combined scenarios "
+                    "withheld pending refresh."
+                )
+            else:
+                for line in combined_rival_watch(
+                    r, tag, promotion, "PRIMARY TARGET"
+                ):
+                    out(line)
+
+                if promotion > 1:
+                    out()
+                    for line in combined_rival_watch(
+                        r, tag, 1, "FIRST PLACE"
+                    ):
+                        out(line)
+
+                if demotion:
+                    out()
+                    for line in combined_rival_watch(
+                        r, tag, safe_rank, "RELEGATION SAFETY"
+                    ):
+                        out(line)
+
+            out()
+            out("INDIVIDUAL WAR SCORING TARGETS")
+
+            if any(t["stale_live"] for t in teams.values()):
+                out(
+                    "WARNING: War targets withheld "
+                    "pending data refresh."
+                )
+            else:
+                for line in individual_war_targets(
+                    r, tag, promotion, "PRIMARY TARGET"
+                ):
+                    out(line)
+
+                if promotion > 1:
+                    out()
+                    for line in individual_war_targets(
+                        r, tag, 1, "FIRST PLACE"
+                    ):
+                        out(line)
+
+                if demotion:
+                    out()
+                    for line in individual_war_targets(
                         r, tag, safe_rank, "RELEGATION SAFETY"
                     ):
                         out(line)

@@ -5,24 +5,37 @@
   <div class="eyebrow"><span class="live-dot"></span> BNSN COMMUNITY SUBMISSIONS</div>
   <h1>Make the next<br><span class="green">replay count.</span></h1>
   <p class="hero-copy">Send a Clash replay to the BashNation team. Replays stay private while the team reviews them.</p>
-  <div class="hero-stats"><div><strong>250 MB</strong><span>MAX VIDEO</span></div><div><strong>PRIVATE</strong><span>BY DEFAULT</span></div><div><strong>5 GB</strong><span>COMMUNITY SPACE</span></div></div>
+  <div class="hero-stats"><div><strong>1 GB</strong><span>MAX VIDEO</span></div><div><strong>PRIVATE</strong><span>BY DEFAULT</span></div><div><strong>10 GB</strong><span>COMMUNITY SPACE</span></div></div>
+</section>
+
+<section class="recording-tips" aria-labelledby="recording-tips-heading">
+  <div class="eyebrow">MAKE YOUR REPLAY EASY TO USE</div>
+  <h2 id="recording-tips-heading">Quick recording tips</h2>
+  <ol>
+    <li><strong>Record in landscape at 1×.</strong> Use your phone’s screen recorder; MP4 or MOV is preferred. 1080p is great, and clear 720p works too.</li>
+    <li><strong>Keep the whole base in view.</strong> Set your zoom before the first troop drops, then keep the camera steady so we can see deployments, damage, and stars.</li>
+    <li><strong>Include the full attack.</strong> Start a few seconds before deployment and hold on the results screen for 3–5 seconds. We’ll choose highlights and handle speed changes.</li>
+    <li><strong>Keep game audio if possible.</strong> Turn off your microphone and silence notifications while recording.</li>
+    <li><strong>Add the context.</strong> Name the attacker, defender, clans, and war round when known. A short strategy note or moment to watch is welcome.</li>
+    <li><strong>For a defense clip, get the base owner’s approval</strong> before requesting public broadcast. Without it, we can still recognize the defense with a score graphic.</li>
+  </ol>
 </section>
 
 <section class="form-card" aria-labelledby="upload-heading">
   <div class="section-head"><div><div class="eyebrow">REPLAY INTAKE / 01</div><h2 id="upload-heading">Submit a replay</h2></div><span class="lock-badge">PRIVATE UPLOAD</span></div>
-  <form action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
+  <form id="replay-upload-form" action="{{ url_for('upload') }}" method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="grid two">
       <label>Player in-game name <span class="required">*</span><input name="player_name" maxlength="80" required placeholder="Your Clash name" autocomplete="nickname"></label>
       <label>Player tag <span class="optional">OPTIONAL</span><input name="player_tag" maxlength="20" placeholder="#ABC123XYZ" autocapitalize="characters"></label>
     </div>
     <div class="grid two">
-      <label>Clan <span class="required">*</span><select name="clan_tag" required><option value="" disabled selected>Select a clan</option>{% for name, tag in clans %}<option value="{{ tag }}">{{ name }}{% if tag != 'Other' %} · {{ tag }}{% endif %}</option>{% endfor %}</select></label>
+      <label>Clan <span class="required">*</span><select name="clan_tag" required><option value="" disabled selected>Select a clan</option>{% for name, tag, league in clans %}<option value="{{ tag }}">{{ name }}{% if tag != 'Other' %} · {{ tag }}{% endif %}{% if league %} · {{ league }}{% endif %}</option>{% endfor %}</select></label>
       <label>Replay title <span class="required">*</span><input name="replay_title" maxlength="100" required placeholder="e.g. Perfect war attack"></label>
     </div>
     <label>What should the team notice? <span class="optional">OPTIONAL</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Add the war, opponent, strategy, or moment to look for."></textarea></label>
     <label class="upload-zone" for="replay-file">
-      <span class="upload-icon">↑</span><span class="upload-title">Choose a video from your device</span><span class="upload-subtitle">MP4, MOV, WebM or M4V · up to 250 MB</span>
+      <span class="upload-icon">↑</span><span class="upload-title">Choose a video from your device</span><span class="upload-subtitle">MP4, MOV, WebM or M4V · up to 1 GB</span>
       <input id="replay-file" name="replay_file" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.webm,.m4v" required>
       <span class="file-name" id="file-name">No video selected</span>
     </label>
@@ -33,8 +46,21 @@
       <label class="check-row"><input type="checkbox" name="permission_confirmed" value="yes" required><span>I own this video or have permission to submit it, including permission from anyone whose voice or identity is included.</span></label>
       <p class="fine-print">A “Yes” records your permission for BNSN to consider this replay for a community broadcast. Uploads remain private on this site; selecting this option does not publish the video automatically.</p>
     </div>
-    <div class="form-bottom"><div class="storage"><span>COMMUNITY STORAGE</span><div class="meter"><i style="width: {{ (used / quota * 100)|round(1) }}%"></i></div><small>{{ (used / 1024 / 1024)|round(0)|int }} MB of 5 GB used</small></div><button class="button primary" type="submit">SEND REPLAY <span>↗</span></button></div>
+    <p class="upload-guidance">Large videos may take a minute or more to upload. Keep this page open until you see the confirmation.</p>
+    <div class="upload-progress" id="upload-progress" hidden aria-live="polite">
+      <div class="progress-label"><span id="upload-status-text">Preparing your replay…</span><strong id="upload-percent">0%</strong></div>
+      <div class="progress-track" id="upload-progress-track" role="progressbar" aria-label="Replay upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="upload-progress-fill"></span></div>
+      <p id="upload-detail">Keep this page open while the video uploads.</p>
+    </div>
+    <div class="form-bottom"><div class="storage"><span>COMMUNITY STORAGE</span><div class="meter"><i style="width: {{ (used / quota * 100)|round(1) }}%"></i></div><small>{{ (used / 1024 / 1024)|round(0)|int }} MB of {{ (quota / 1024 / 1024 / 1024)|round(0)|int }} GB used</small></div><button class="button primary" id="submit-replay" type="submit">SEND REPLAY <span>↗</span></button></div>
   </form>
+  <div class="upload-success" id="upload-success" role="status" tabindex="-1" hidden>
+    <span class="success-mark" aria-hidden="true">✓</span>
+    <div class="eyebrow">UPLOAD COMPLETE</div>
+    <h2>Replay received.</h2>
+    <p>Your video is stored privately for the BNSN team to review. It won’t be published automatically.</p>
+    <button class="button primary" id="upload-another" type="button">SUBMIT ANOTHER REPLAY <span>↗</span></button>
+  </div>
 </section>
 <section class="privacy-note"><span class="shield">◆</span><div><strong>Private by design</strong><p>Videos are stored outside the public website and can only be viewed or downloaded by an authenticated BNSN reviewer.</p></div></section>
 <script src="{{ url_for('static', filename='upload.js') }}" defer></script>

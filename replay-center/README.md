@@ -4,11 +4,13 @@ A standalone, mobile-friendly Clash of Clans video intake and private review sit
 
 ## What it does
 
-- Accepts MP4, MOV, WebM, and M4V videos up to 250 MB each.
-- Collects player name, optional player tag, clan, replay title, notes, and an explicit yes/no broadcast permission choice.
+- Accepts MP4, MOV, WebM, and M4V videos up to 1 GiB each.
+- Collects player name, optional player tag, clan, replay title, notes, and an explicit yes/no broadcast permission choice. Clan options include Bash Nation, Mad RaM, The Shadow Gate, and I Hawks (`#YGURGL90`, Champion League I).
 - Requires the submitter to confirm they have permission to submit the video, including identifiable voices/players.
-- Keeps video files outside the public web root. Only signed-in admins can preview, download, update review status, or delete a replay.
-- Keeps a 5 GiB quota for accepted replay files, tracked transactionally in SQLite. New uploads are rejected when they would exceed it. The upload form displays current use.
+- Keeps video files outside the public web root. Only signed-in admins can preview, download, update review status, or delete a replay. The review desk uses one column of replay cards, with submission details above each preview and its controls.
+- Shows upload progress and a separate success screen; after a confirmed upload, the form is hidden and submitters can choose “Submit another replay.” It advises submitters to keep the page open while larger videos upload.
+- Gives submitters quick recording tips: landscape at 1×, full base and attack visible, context in notes, game audio if possible, and base-owner approval for public defense clips.
+- Keeps a 10 GiB quota for accepted replay files, tracked transactionally in SQLite. New uploads are rejected when they would exceed it. The upload form displays current use.
 - Uses an admin password from the root-owned environment file, CSRF tokens, secure session cookies over HTTPS, basic per-IP upload throttling, and security headers.
 - Uses Nginx internal file delivery for private video previews/downloads, including range requests, so large videos do not consume Python worker memory.
 
@@ -16,9 +18,9 @@ Statuses are for internal review only. “Selected for broadcast” does not pub
 
 ## Ubuntu DigitalOcean deployment
 
-This uses your existing Ubuntu DigitalOcean server and domain, so it does not add a hosting plan. The app has a hard 5 GiB replay quota; it does not repartition the server disk. With 21 GB available, leave the remaining capacity for the operating system, your existing site/bot, backups, and temporary upload buffering. Keep an eye on `df -h` because Nginx temporarily buffers incoming videos before the app accepts them.
+This uses your existing Ubuntu DigitalOcean server and domain, so it does not add a hosting plan. The app has a hard 10 GiB replay quota; it does not repartition the server disk. With 21 GB available, this leaves about 11 GB for the operating system, your existing site/bot, backups, and temporary upload buffering. Keep an eye on `df -h` because Nginx temporarily buffers incoming videos before the app accepts them. Avoid keeping large backups on the same disk without checking free space.
 
-Assumptions: Ubuntu 22.04/24.04, Nginx is installed or can be installed, and the host has an existing HTTPS domain/certificate (or you can use Certbot at no extra hosting cost). Replace `replay.example.com` below with a subdomain on your existing domain. Keep this app separate from the bot's Python environment and systemd service.
+Assumptions: Ubuntu 22.04/24.04 and Nginx are used. This deployment uses `replays.bnsn.online` at `YOUR_SERVER_IP`; the previous host `replay.bashnationclan.com` redirects to it. Keep this app separate from the bot's Python environment and systemd service.
 
 ### 1. Install packages and create service/storage paths
 
@@ -69,11 +71,11 @@ USE_X_ACCEL_REDIRECT=1
 
 ### 3. Set the domain and HTTPS
 
-Point a DNS `A` record such as `replay.example.com` at the same DigitalOcean server. If Nginx/Certbot already manages certificates there, use that certificate. Otherwise install Certbot (`sudo apt install certbot python3-certbot-nginx`) and issue a free Let's Encrypt certificate after adding the site. Update `server_name` and both certificate paths in `deploy/nginx-replay-center.conf`, then install it:
+Point the DNS `A` record `replays.bnsn.online` to `YOUR_SERVER_IP`. The certificate for this host is issued by Let's Encrypt and renews automatically. The Nginx config also redirects the previous host, which requires its existing certificate. If recreating this deployment, request the new certificate with `sudo certbot certonly --nginx -d replays.bnsn.online` before installing `deploy/nginx-replay-center.conf`:
 
 ```bash
 sudo cp deploy/nginx-replay-center.conf /etc/nginx/sites-available/bnsn-replay-center
-sudo ln -s /etc/nginx/sites-available/bnsn-replay-center /etc/nginx/sites-enabled/bnsn-replay-center
+sudo ln -sfn /etc/nginx/sites-available/bnsn-replay-center /etc/nginx/sites-enabled/bnsn-replay-center
 sudo nginx -t
 sudo systemctl reload nginx
 ```
@@ -100,9 +102,11 @@ sudo du -sh /var/lib/bnsn-replay-center/replays
 sudo journalctl -u bnsn-replay-center -f
 ```
 
-Back up the SQLite database and replay directory together. Deleting a replay in the review desk removes both its database row and video. The app does not automatically prune old files or back up data. The 5 GiB cap applies to stored replay videos; leave additional server space for Nginx's temporary request buffering and backups. Uploads are streamed from the Werkzeug temporary file to disk in 1 MiB chunks; Gunicorn is limited to two workers and two threads for the 1 GB RAM host.
+Back up the SQLite database and replay directory together. Deleting a replay in the review desk removes both its database row and video. The app does not automatically prune old files or back up data. The 10 GiB cap applies to stored replay videos; leave additional server space for Nginx's temporary request buffering and backups. Uploads are streamed from the Werkzeug temporary file to disk in 1 MiB chunks; Gunicorn is limited to two workers and two threads for the 1 GB RAM host.
 
 For updates, copy the new app files into `/opt/bnsn-replay-center`, reinstall requirements if they changed, then run `sudo systemctl restart bnsn-replay-center`. Keep `/var/lib/bnsn-replay-center` and `/etc/bnsn-replay-center.env` intact.
+
+For the 1 GiB upload limit, Nginx must also allow a 1026 MiB request body to cover the video plus multipart form data. The deployed site config is `/etc/nginx/sites-available/bnsn-replay-center`; after installing this release, confirm its `client_max_body_size 1026m;` setting and run `sudo nginx -t && sudo systemctl reload nginx`. A single upload can temporarily use about 1 GiB of disk space for Nginx buffering, so check `df -h` and avoid simultaneous large uploads on a low disk.
 
 ## Local development
 

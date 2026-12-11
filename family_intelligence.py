@@ -439,6 +439,10 @@ def report():
 
             print("\nLEAGUE STANDINGS")
             print("Includes live stars and finalized bonuses.")
+            print("SCORING BASIS: CURRENT LIVE LEAGUE POINTS")
+            print("Not historical completed-round standings.")
+            print("Secured live bonuses excluded.")
+            print("For round-end ranks, use FINALIZED ROUND STANDINGS.")
 
             ordered = sorted(
                 standings.values(),

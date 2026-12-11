@@ -565,6 +565,34 @@ def main():
 
         upgrades(start)
 
+        try:
+            import hero_progression
+            print(hero_progression.render(
+                start, NOW, "Broadcast period"
+            ))
+        except Exception as exc:
+            print(
+                "WARNING: Hero progression unavailable.",
+                type(exc).__name__
+            )
+
+        try:
+
+            import progression_recognition
+
+            print(progression_recognition.render(
+                start=start,
+                end=NOW,
+                scope="Broadcast period"
+            ))
+
+        except Exception as exc:
+
+            print(
+                "WARNING: Combined progression recognition unavailable.",
+                type(exc).__name__
+            )
+
         print("\n===== CLAN PULSE: PERIOD CHANGES =====")
 
         for tag, name, path in radar.CLANS:

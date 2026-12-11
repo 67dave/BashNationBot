@@ -55,6 +55,32 @@ def pulse():
             )
 
 
+    print("", flush=True)
+
+    subprocess.run(
+        [sys.executable, str(BASE / "hero_progression.py")],
+        cwd=BASE,
+        check=True
+    )
+
+    print("", flush=True)
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(BASE / "progression_recognition.py")
+        ],
+        cwd=BASE,
+        check=False
+    )
+
+    if result.returncode:
+        print(
+            "WARNING: Combined progression recognition unavailable."
+        )
+
+
+
 def special():
     section(
         "CWL SPECIAL INTEREST",
@@ -260,7 +286,34 @@ def main():
 
     elif args.power:
         radar.progression()
-        section("PLAYER RECOGNITION INTELLIGENCE", "recognition_intelligence.py")
+
+        section(
+            "PLAYER RECOGNITION INTELLIGENCE",
+            "recognition_intelligence.py"
+        )
+
+        for module in (
+            "hero_progression.py",
+            "progression_recognition.py",
+        ):
+
+            print("", flush=True)
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(BASE / module)
+                ],
+                cwd=BASE,
+                check=False
+            )
+
+            if result.returncode:
+
+                print(
+                    "WARNING: Intelligence unavailable:",
+                    module
+                )
 
     elif args.pulse:
         pulse()

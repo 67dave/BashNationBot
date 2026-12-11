@@ -2,7 +2,7 @@
 {% block title %}Review desk · BNSN Replay Center{% endblock %}
 {% block content %}
 <section class="admin-heading"><div><div class="eyebrow">BNSN INTERNAL</div><h1>Replay <span class="green">review desk.</span></h1><p class="muted">Submissions are private. Changing status never makes a video public.</p></div><form action="{{ url_for('admin_logout') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button secondary" type="submit">SIGN OUT</button></form></section>
-<section class="admin-summary"><div><span>REPLAYS</span><strong>{{ replays|length }}</strong></div><div><span>STORAGE USED</span><strong>{{ (used / 1024 / 1024)|round(0)|int }} <small>MB / 5120 MB</small></strong></div><div><span>CONSENT GIVEN</span><strong>{{ replays|selectattr('broadcast_permission','equalto','yes')|list|length }}</strong></div></section>
+<section class="admin-summary"><div><span>REPLAYS</span><strong>{{ replays|length }}</strong></div><div><span>STORAGE USED</span><strong>{{ (used / 1024 / 1024)|round(0)|int }} <small>MB / {{ (quota / 1024 / 1024)|round(0)|int }} MB</small></strong></div><div><span>CONSENT GIVEN</span><strong>{{ replays|selectattr('broadcast_permission','equalto','yes')|list|length }}</strong></div></section>
 <div class="filter-row"><span>SUBMISSIONS</span><a class="filter {{ 'active' if not status_filter }}" href="{{ url_for('admin_dashboard') }}">ALL</a>{% for status in statuses %}<a class="filter {{ 'active' if status_filter == status }}" href="{{ url_for('admin_dashboard', status=status) }}">{{ status|upper }}</a>{% endfor %}</div>
 {% if replays %}<div class="replay-list">{% for replay in replays %}
   <article class="replay-card">

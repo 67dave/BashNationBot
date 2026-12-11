@@ -17,6 +17,7 @@ import commentary
 import war_intelligence
 import newsroom_editor
 import newsroom
+import ai_global_settings
 
 DB_PATH = Path(__file__).resolve().parent / "data" / "clan.db"
 
@@ -70,22 +71,19 @@ def initialize():
 
 
 def settings():
+    persistent = ai_global_settings.read()
 
     return {
         "key": os.getenv("OPENAI_API_KEY", ""),
         "model": os.getenv(
             "OPENAI_MODEL", "gpt-5-mini"
         ),
-        "enabled": os.getenv(
-            "AI_COMMENTARY_ENABLED", "false"
-        ).lower() == "true",
-        "budget": float(
-            os.getenv("AI_MONTHLY_BUDGET", "5")
-        ),
-        "daily_limit": int(
-            os.getenv("AI_DAILY_REQUEST_LIMIT", "20")
-        )
+        "enabled": persistent["enabled"],
+        "budget": persistent["monthly_budget_usd"],
+        "daily_limit": persistent["daily_request_limit"],
+        "revision": persistent["revision"]
     }
+
 
 
 def usage():
@@ -121,11 +119,53 @@ def usage():
     }
 
 
+def infer_source_service(purpose):
+    if purpose and purpose.startswith("website"):
+        return "website"
+
+    if purpose == "preview":
+        return "discord"
+
+    return None
+
+
+def log_blocked(db, purpose, reason, revision):
+    db.execute("""
+        INSERT INTO ai_blocked_requests (
+            created_at, source_service, purpose,
+            reason_code, configuration_revision
+        )
+        VALUES (?, ?, ?, ?, ?)
+    """, (
+        now(),
+        infer_source_service(purpose),
+        purpose,
+        reason,
+        revision
+    ))
+
+
 def reserve(war_id, digest, purpose, facts, config):
 
     with connect() as db:
 
         db.execute("BEGIN IMMEDIATE")
+
+        # Always read current authoritative settings
+        # within the request reservation transaction.
+        persistent = ai_global_settings.read(db)
+
+        if not persistent["enabled"]:
+            log_blocked(
+                db, purpose,
+                "GLOBAL_AI_DISABLED",
+                persistent["revision"]
+            )
+            db.commit()
+
+            raise ValueError(
+                "Global AI services are disabled."
+            )
 
         today = now()[:10]
 
@@ -140,11 +180,31 @@ def reserve(war_id, digest, purpose, facts, config):
             WHERE substr(created_at, 1, 7)=?
         """, (today[:7],)).fetchone()[0]
 
-        if daily >= config["daily_limit"]:
-            raise ValueError("Daily AI request limit reached.")
+        if daily >= persistent["daily_request_limit"]:
+            log_blocked(
+                db, purpose,
+                "DAILY_LIMIT_REACHED",
+                persistent["revision"]
+            )
+            db.commit()
 
-        if spent + RESERVATION > config["budget"]:
-            raise ValueError("Monthly AI allowance reached.")
+            raise ValueError(
+                "Daily AI request limit reached."
+            )
+
+        if spent + RESERVATION > (
+            persistent["monthly_budget_cents"] / 100
+        ):
+            log_blocked(
+                db, purpose,
+                "MONTHLY_ALLOWANCE_REACHED",
+                persistent["revision"]
+            )
+            db.commit()
+
+            raise ValueError(
+                "Monthly AI allowance reached."
+            )
 
         cursor = db.execute("""
             INSERT INTO ai_generations (
@@ -164,40 +224,159 @@ def reserve(war_id, digest, purpose, facts, config):
             json.dumps(facts, ensure_ascii=False)
         ))
 
-        return cursor.lastrowid
-
-
-def finish(row_id, status, title=None, text=None,
-           input_tokens=None, output_tokens=None):
-
-    with connect() as db:
-
-        if input_tokens is None or output_tokens is None:
-
-            db.execute("""
-                UPDATE ai_generations
-                SET status=?
-                WHERE id=?
-            """, (status, row_id))
-
-            return
-
-        cost = (
-            input_tokens * INPUT_RATE
-            + output_tokens * OUTPUT_RATE
-        ) / 1000000
+        row_id = cursor.lastrowid
 
         db.execute("""
             UPDATE ai_generations
-            SET status=?, headline=?, narrative=?,
-                input_tokens=?, output_tokens=?,
-                estimated_cost=?
+            SET source_service=?,
+                configuration_revision=?,
+                reserved_cost_usd=?
             WHERE id=?
         """, (
-            status, title, text,
-            input_tokens, output_tokens,
-            cost, row_id
+            infer_source_service(purpose),
+            persistent["revision"],
+            RESERVATION,
+            row_id
         ))
+
+        return row_id
+
+
+def failure_diagnostics(exc, stage):
+    """Return safe diagnostic fields without raw exception content."""
+
+    error_type = type(exc).__name__
+    message = str(exc).lower()
+
+    code = "UNCLASSIFIED_FAILURE"
+    detail = "Generation failed at the recorded stage."
+
+    http = re.search(
+        r"(?:^|[^a-z0-9])http[ ]+([0-9]{3})(?:$|[^0-9])",
+        message
+    )
+
+    if http:
+        status = int(http.group(1))
+        code = f"HTTP_{status}"
+        detail = f"Provider returned HTTP {status}."
+
+    elif isinstance(exc, TimeoutError):
+        code = "REQUEST_TIMEOUT"
+        detail = "Provider request timed out."
+
+    elif isinstance(exc, aiohttp.ClientError):
+        code = "HTTP_CLIENT_ERROR"
+        detail = "HTTP client or connection failure."
+
+    elif isinstance(exc, json.JSONDecodeError):
+        code = "INVALID_JSON"
+        detail = "Response could not be decoded as JSON."
+
+    elif error_type == "UnsupportedArticleNumbers":
+        code = "UNSUPPORTED_NUMBERS"
+        detail = "Generated content contained unsupported numbers."
+
+    elif error_type == "ArticleCorrectionNeeded":
+        code = "ARTICLE_LENGTH_VALIDATION"
+        detail = "Generated article failed a correction check."
+
+    elif "incomplete" in message:
+        code = "INCOMPLETE_RESPONSE"
+        detail = "Provider response was incomplete."
+
+    elif "placeholder" in message:
+        code = "PLACEHOLDER_VALIDATION"
+        detail = "Generated content failed placeholder validation."
+
+    elif "repetitive" in message:
+        code = "REPETITIVE_CONTENT"
+        detail = "Generated content was too similar to earlier output."
+
+    elif "too long" in message:
+        code = "OUTPUT_LENGTH"
+        detail = "Generated content exceeded a length limit."
+
+    elif "empty ai commentary" in message:
+        code = "EMPTY_CONTENT"
+        detail = "Generated commentary was empty."
+
+    elif stage == "editorial_validation":
+        code = "EDITORIAL_VALIDATION"
+        detail = "Generated content failed an editorial check."
+
+    return {
+        "failure_stage": stage,
+        "failure_code": code,
+        "failure_detail": detail
+    }
+
+
+def finish(row_id, status, title=None, text=None,
+           input_tokens=None, output_tokens=None,
+           *, failure_stage=None, failure_code=None,
+           failure_detail=None, provider_response_id=None,
+           prompt_version=None):
+
+    if status not in ("accepted", "failed"):
+        raise ValueError("Invalid completion status")
+
+    completed = now()
+
+    if provider_response_id is not None:
+        if not re.fullmatch(
+            r"[A-Za-z0-9_-]{1,200}",
+            str(provider_response_id)
+        ):
+            provider_response_id = None
+
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+
+        values = {
+            "status": status,
+            "completed_at": completed,
+            "headline": title,
+            "narrative": text,
+            "failure_stage": failure_stage,
+            "failure_code": failure_code,
+            "failure_detail": failure_detail,
+            "provider_response_id": provider_response_id,
+            "prompt_version": prompt_version
+        }
+
+        if input_tokens is not None and output_tokens is not None:
+            values.update({
+                "input_tokens": input_tokens,
+                "output_tokens": output_tokens,
+                "estimated_cost": (
+                    input_tokens * INPUT_RATE
+                    + output_tokens * OUTPUT_RATE
+                ) / 1000000
+            })
+
+        assignments = ", ".join(
+            key + "=?" for key in values
+        )
+
+        cursor = db.execute(
+            "UPDATE ai_generations SET "
+            + assignments
+            + """,
+                duration_ms=MAX(
+                    0,
+                    CAST(ROUND(
+                        (julianday(?) - julianday(created_at))
+                        * 86400000
+                    ) AS INTEGER)
+                )
+                WHERE id=? AND status='pending'
+            """,
+            (*values.values(), completed, row_id)
+        )
+
+        return cursor.rowcount == 1
+
 
 
 def recent_history():
@@ -438,6 +617,12 @@ async def generate(war_id, war, kind, clan_tag,
 
         input_tokens = None
         output_tokens = None
+        provider_response_id = None
+        stage = "provider_request"
+
+        prompt_version = hashlib.sha256(
+            newsroom_editor.INSTRUCTIONS.encode("utf-8")
+        ).hexdigest()[:16]
 
         try:
 
@@ -486,17 +671,25 @@ async def generate(war_id, war, kind, clan_tag,
                     }
                 ) as response:
 
-                    data = await response.json()
+                    stage = "provider_http"
 
                     if response.status != 200:
                         raise ValueError(
                             f"AI HTTP {response.status}"
                         )
 
+                    stage = "response_decode"
+                    data = await response.json()
+
+            stage = "response_usage"
+            provider_response_id = data.get("id")
+
             token_usage = data.get("usage", {})
 
             input_tokens = token_usage.get("input_tokens")
             output_tokens = token_usage.get("output_tokens")
+
+            stage = "response_completion"
 
             if data.get("status") != "completed":
                 raise ValueError("Incomplete AI response.")
@@ -508,12 +701,20 @@ async def generate(war_id, war, kind, clan_tag,
                 if c.get("type") == "output_text"
             )
 
+            stage = "output_json"
+            decoded = json.loads(output)
+
+            stage = "editorial_validation"
             result = newsroom_editor.validate(
-                json.loads(output), tokens
+                decoded, tokens
             )
+
+            stage = "placeholder_rendering"
 
             title = render(result["headline"], tokens)
             text = render(result["narrative"], tokens)
+
+            stage = "quality_validation"
 
             if not title.strip() or not text.strip():
                 raise ValueError("Empty AI commentary.")
@@ -526,7 +727,9 @@ async def generate(war_id, war, kind, clan_tag,
 
             finish(
                 row_id, "accepted", title, text,
-                input_tokens, output_tokens
+                input_tokens, output_tokens,
+                provider_response_id=provider_response_id,
+                prompt_version=prompt_version
             )
 
             return {
@@ -540,7 +743,10 @@ async def generate(war_id, war, kind, clan_tag,
             finish(
                 row_id, "failed",
                 input_tokens=input_tokens,
-                output_tokens=output_tokens
+                output_tokens=output_tokens,
+                provider_response_id=provider_response_id,
+                prompt_version=prompt_version,
+                **failure_diagnostics(exc, stage)
             )
 
             log.warning(

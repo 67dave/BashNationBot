@@ -15,6 +15,8 @@ echo "=========================================="
 
 TZ=America/New_York date
 
+"$PYTHON" newsroom_reader_guide.py
+
 section() {
     echo
     echo "===== $1 ====="
@@ -28,11 +30,18 @@ section "NEWSROOM HEADLINES" newsroom.py
 
 section "BATTLE INTELLIGENCE" war_intelligence.py
 
+section "FINALIZED ROUND STANDINGS" cwl_finalized_standings.py
+
 section "CWL LEAGUE INTELLIGENCE" league_intelligence.py
 
 section "PLAYER PERFORMANCE" player_intelligence.py
 
 section "CLAN PULSE AND POWER WATCH" clan_activity.py --report
+
+echo
+if ! "$PYTHON" hero_progression.py; then
+    echo "WARNING: Hero progression unavailable."
+fi
 
 "$PYTHON" - <<'PY'
 import sqlite3
@@ -222,6 +231,13 @@ PY
 
 echo
 
+
+echo
+if ! "$PYTHON" progression_recognition.py; then
+    echo "WARNING: Combined progression recognition unavailable."
+fi
+echo
+
 section "BNSN REPLAY REQUESTS" replay_scout.py --report
 
 section "WEBSITE REPLAY SUBMISSIONS" website_replay_intelligence.py
@@ -233,6 +249,11 @@ section "AROUND THE LEAGUE" around_the_league.py
 
 section "CWL ROAD TO GLORY" cwl_race_intelligence.py
 
+section "CWL QUALIFICATION DEVELOPMENTS" cwl_qualification_events.py --report
+
+section "UNIFIED CWL QUALIFICATION INTELLIGENCE" cwl_qualification_report.py
+
+
 section "LEAGUE-WIDE CLINCHING" league_clinching.py
 
 section "ROUND-END SCENARIOS" cwl_scenario_report.py
@@ -242,6 +263,20 @@ section "CWL SPECIAL INTEREST" special_intelligence.py --report
 
 
 section "BNSN STORY RADAR" story_radar.py
+
+
+echo
+
+if ! timeout 20s "$PYTHON" cwl_greatest_moments.py --limit 20; then
+    echo "WARNING: CWL Greatest Moments unavailable."
+fi
+
+echo
+
+if ! timeout 20s "$PYTHON" cwl_editorial_shortlist.py; then
+    echo "WARNING: CWL Editorial Shortlist unavailable."
+fi
+
 
 
 section "ADVANCED ACHIEVEMENT INTELLIGENCE" achievement_intelligence.py

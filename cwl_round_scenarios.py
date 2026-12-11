@@ -8,6 +8,7 @@ from contextlib import closing
 import league_clinching as lc
 import destruction_intelligence as di
 import cwl_race_intelligence as race
+import cwl_final_round as final_round
 
 
 def options(a, b, ad, bd, da=None, db=None):
@@ -296,9 +297,9 @@ def destruction_report(target, names, totals):
     return lines
 
 
-def collect():
+def collect(season=None, structured=None):
     now = datetime.now(timezone.utc)
-    season = now.astimezone(lc.EASTERN).strftime("%Y-%m")
+    season = season or now.astimezone(lc.EASTERN).strftime("%Y-%m")
 
     lines = [
         "===== BNSN | ROUND-END SCENARIOS =====",
@@ -322,6 +323,7 @@ def collect():
         )) as db:
 
             db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
 
             groups = db.execute(
                 """SELECT * FROM family_groups
@@ -573,6 +575,153 @@ def collect():
 
                         out()
 
+                        if rnd == len(raw["rounds"]):
+
+                            if final_round.validate_schedule(
+                                raw, rows, rnd
+                            ):
+
+
+                                if structured is not None:
+
+                                    if tag in structured:
+                                        raise ValueError(
+                                            "Duplicate tracked clan group"
+                                        )
+
+                                    result = final_round.analyze(
+                                        base, matches, tag, totals
+                                    )
+
+                                    _, _, promotion, demotion = (
+                                        race.CLANS[tag]
+                                    )
+
+                                    demotion = max(
+                                        0,
+                                        demotion - (8-len(names))
+                                    )
+
+                                    objectives = {
+                                        "first_place": 1,
+                                        "promotion": (
+                                            None if league == "Champion I"
+                                            else promotion
+                                        ),
+                                        "relegation_safety": (
+                                            len(names)-demotion
+                                            if demotion else None
+                                        )
+                                    }
+
+                                    summaries = {}
+
+                                    for key, places in objectives.items():
+
+                                        if places is None:
+
+                                            summaries[key] = {
+                                                "status": "NOT_APPLICABLE"
+                                            }
+
+                                            continue
+
+                                        possible, guaranteed = (
+                                            final_round.thresholds(
+                                                result["unconditional"],
+                                                places
+                                            )
+                                        )
+
+                                        win_possible, win_guaranteed = (
+                                            final_round.thresholds(
+                                                result["conditional_win"],
+                                                places
+                                            )
+                                        )
+
+                                        status = (
+                                            "CLINCHED" if hi <= places
+                                            else "ELIMINATED" if lo > places
+                                            else "CONTENDING"
+                                        )
+
+                                        summaries[key] = {
+                                            "status": status,
+                                            "qualifying_places": places,
+                                            "minimum_battle_not_excluded": (
+                                                possible
+                                            ),
+                                            "guaranteed_battle_target": (
+                                                guaranteed
+                                            ),
+                                            "minimum_battle_assuming_win": (
+                                                win_possible
+                                            ),
+                                            "guaranteed_battle_assuming_win": (
+                                                win_guaranteed
+                                            )
+                                        }
+
+                                    structured[tag] = {
+                                        "engine_version": final_round.VERSION,
+                                        "season": season,
+                                        "group_id": group["group_id"],
+                                        "database": str(path),
+                                        "clan_tag": tag,
+                                        "clan_name": name,
+                                        "league": league,
+                                        "round": rnd,
+                                        "group_size": len(names),
+                                        "season_finalized": all(
+                                            r["state"] == "warEnded"
+                                            for r in rows
+                                        ),
+                                        "best_rank_bound": lo,
+                                        "worst_rank_bound": hi,
+                                        "secured_finishing_rank": (
+                                            lo if lo == hi else None
+                                        ),
+                                        "destruction_bounds_available": (
+                                            totals is not None
+                                        ),
+                                        "destruction_bounds": totals,
+                                        "objectives": summaries,
+                                        "names": names,
+                                        "analysis": result,
+                                        "source_evidence": {
+                                            "group_observed_at": (
+                                                group["observed_at"]
+                                            ),
+                                            "wars": [
+                                                {
+                                                    "war_tag": r["war_tag"],
+                                                    "state": r["state"],
+                                                    "round": r["round_number"],
+                                                    "observed_at": r["observed_at"],
+                                                    "end_time": r["end_time"]
+                                                }
+                                                for r in rows
+                                            ]
+                                        }
+                                    }
+
+                                for line in final_round.render(
+                                    base, matches, tag, totals,
+                                    names, target
+                                ):
+
+                                    out(line)
+
+                            else:
+
+                                out(
+                                    "WARNING: Final-round targets "
+                                    "withheld: schedule verification failed."
+                                )
+
+                            out()
+
                         out("CRITICAL STAR THRESHOLDS")
 
                         for line in critical_thresholds(
@@ -634,6 +783,9 @@ def collect():
 
                 except Exception as exc:
                     out("WARNING: Round analysis withheld:", str(exc))
+
+                    if structured is not None:
+                        raise
 
     out()
     out("===== ROUND-END SCENARIOS COMPLETE =====")

@@ -13,21 +13,22 @@ from datetime import datetime, timezone
 from functools import wraps
 from pathlib import Path
 
-from flask import (Flask, abort, flash, g, make_response, redirect, render_template,
-                   request, send_file, session, url_for)
+from flask import (Flask, abort, flash, g, jsonify, make_response, redirect,
+                   render_template, request, send_file, session, url_for)
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 
 BASE_DIR = Path(__file__).resolve().parent
-UPLOAD_LIMIT = 250 * 1024 * 1024
-STORAGE_QUOTA = 5 * 1024 * 1024 * 1024
+UPLOAD_LIMIT = 1024 * 1024 * 1024
+STORAGE_QUOTA = 10 * 1024 * 1024 * 1024
 ALLOWED_EXTENSIONS = {"mp4", "mov", "webm", "m4v"}
 CLANS = [
-    ("Bash Nation", "#YOURCLANTAG"),
-    ("Mad RaM", "#9YL08J2J"),
-    ("The Shadow Gate", "#89RCGLJG"),
-    ("Other / guest clan", "Other"),
+    ("Bash Nation", "#YOURCLANTAG", ""),
+    ("Mad RaM", "#9YL08J2J", ""),
+    ("The Shadow Gate", "#89RCGLJG", ""),
+    ("I Hawks", "#YGURGL90", "Champion League I"),
+    ("Other / guest clan", "Other", ""),
 ]
 
 
@@ -143,6 +144,10 @@ def allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def is_xhr_request() -> bool:
+    return request.headers.get("X-Requested-With", "").lower() == "xmlhttprequest"
+
+
 def upload_ip_hash() -> str:
     secret = app.config["SECRET_KEY"].encode()
     return hmac.new(secret, request.remote_addr.encode(), hashlib.sha256).hexdigest()
@@ -185,7 +190,7 @@ def upload():
     player_name = request.form.get("player_name", "").strip()[:80]
     player_tag = request.form.get("player_tag", "").strip().upper()[:20]
     clan_tag = request.form.get("clan_tag", "").strip()
-    clan = next(((name, tag) for name, tag in CLANS if tag == clan_tag), None)
+    clan = next(((name, tag) for name, tag, _league in CLANS if tag == clan_tag), None)
     title = request.form.get("replay_title", "").strip()[:100]
     notes = request.form.get("notes", "").strip()[:1000]
     broadcast_permission = request.form.get("broadcast_permission", "")
@@ -209,10 +214,14 @@ def upload():
     elif not allowed_file(file.filename):
         errors.append("Use an MP4, MOV, WebM, or M4V video.")
     if errors:
+        if is_xhr_request():
+            return jsonify(ok=False, message=" ".join(errors)), 400
         for error in errors:
             flash(error, "error")
         return redirect(url_for("index"))
     if not take_rate_limit():
+        if is_xhr_request():
+            return jsonify(ok=False, message="Upload limit reached for today. Try again tomorrow or contact a BNSN admin."), 429
         flash("Upload limit reached for today. Try again tomorrow or contact a BNSN admin.", "error")
         return render_upload_form(429)
 
@@ -221,7 +230,9 @@ def upload():
     file_size = file.stream.tell()
     file.stream.seek(0)
     if file_size <= 0 or file_size > UPLOAD_LIMIT:
-        flash("The video must be between 1 byte and 250 MB.", "error")
+        if is_xhr_request():
+            return jsonify(ok=False, message="The video must be between 1 byte and 1 GB."), 413
+        flash("The video must be between 1 byte and 1 GB.", "error")
         return render_upload_form(413)
 
     stored_name = f"{uuid.uuid4().hex}.{secure_filename(file.filename).rsplit('.', 1)[1].lower()}"
@@ -231,6 +242,8 @@ def upload():
         db.execute("BEGIN IMMEDIATE")
         if used_storage(db) + file_size > STORAGE_QUOTA:
             db.rollback()
+            if is_xhr_request():
+                return jsonify(ok=False, message="The replay storage is full. Please contact a BNSN admin."), 507
             flash("The replay storage is full. Please contact a BNSN admin.", "error")
             return render_upload_form(507)
         try:
@@ -251,6 +264,8 @@ def upload():
         except Exception:
             target.unlink(missing_ok=True)
             raise
+    if is_xhr_request():
+        return jsonify(ok=True, message="Replay received. It is stored privately for the BNSN team to review."), 201
     flash("Replay received. It is stored privately for the BNSN team to review.", "success")
     return redirect(url_for("index"))
 
@@ -367,7 +382,9 @@ def delete_replay(replay_id: int):
 
 @app.errorhandler(413)
 def too_large(_error):
-    flash("That upload is larger than the 250 MB limit.", "error")
+    if is_xhr_request():
+        return jsonify(ok=False, message="That upload is larger than the 1 GB limit."), 413
+    flash("That upload is larger than the 1 GB limit.", "error")
     return render_upload_form(413)
 
 

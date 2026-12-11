@@ -658,6 +658,10 @@ def render(reports):
         out("\nLEAGUE WATCH")
 
         out("Reconstructed standings; equal scores may tie.")
+        out("SCORING BASIS: ALL FINALIZED WARS")
+        out("Live stars and secured live bonuses excluded.")
+        out("May include finalized wars from incomplete rounds.")
+        out("For round-end ranks, use FINALIZED ROUND STANDINGS.")
 
         standings = sorted(
             r["standings"].items(),
