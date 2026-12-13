@@ -5,3 +5,12 @@
 - Dec 10: CWL finale archive, expanded Reader Guide, qualification comparisons/event intelligence and editorial shortlist.
 - Dec 3–9: private Git baseline, profile/upgrade archives, family/special intelligence, Replay Center, website and shared AI controls; initial recovery staging.
 This is not exhaustive; preserve prior Git history and historical documents.
+
+## December 13 recovery and documentation milestone
+
+- Published 15 living technical documents to GitHub.
+- Verified remote commit db5de8d.
+- Integrated documentation into automatic preservation.
+- Created and verified encrypted off-server recovery archive.
+- Approved migration planning for the coming week.
+- Restoration testing remains pending.
