@@ -1,0 +1,10 @@
+# Operations
+Core root /opt/bash-nation-bot; .venv; runtime bashbot; bash-nation-bot.service. Website roots /opt/bnsn-online and /opt/bnsn-online-admin; Replay Center /opt/bnsn-replay-center. Inspect live units and cron before patching.
+
+Health: systemctl --failed --no-pager; systemctl status bash-nation-bot --no-pager; systemctl list-timers --all --no-pager; df -h /; free -h. Active unit does not prove successful application processing.
+
+Regular collector: regular_war_intelligence.py, data/regular_wars, five-minute cron, latest/health JSON and changed observations. World: world_collector.py, data/world_collection/world.db, half-hour currentwar and staggered profile/warlog collection; 403/404 expected for inaccessible endpoints; retention and coordination pending. Qualification timer, website data/intelligence/AI, analytics, leadership, progression, Hero Watch and replay export timers operate independently; verify actual results.
+
+Full export /usr/local/bin/bnsn-export. Detailed progression .venv/bin/python detailed_progression.py --month [--json]. Source preservation /usr/local/bin/bash-nation-save, bash-nation-github.timer daily. Use --auto with description for routine checkpoint; preserve existing lock, security scans and remote verification. Successful timer may mean no change.
+
+Backup before patch; avoid unnecessary restarts. Never launch duplicate live bot/collectors in restore. Application-specific changes belong to their owning project.

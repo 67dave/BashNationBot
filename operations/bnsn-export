@@ -236,6 +236,12 @@ echo
 if ! "$PYTHON" progression_recognition.py; then
     echo "WARNING: Combined progression recognition unavailable."
 fi
+
+echo
+if ! "$PYTHON" detailed_progression.py --month; then
+    echo "WARNING: Detailed player progression unavailable."
+fi
+
 echo
 
 section "BNSN REPLAY REQUESTS" replay_scout.py --report

@@ -1,0 +1,4 @@
+# Security
+Never commit credentials, .env, private keys, production databases, private identities, backups, server addresses or unrestricted logs. Private repository is not a secret vault. Preserve exact-value checks, custom sensitive patterns and Gitleaks. Do not paste secrets into chat. Backup secrets encrypted with separate recovery credentials.
+
+Authentication is not authorization: observed clan association and player tags are not access proof. Backend enforce user/role/clan scope, allowlist public fields, retain audit. PRIVATE_BACKEND is not a public feed. Shared AI reserve/finish controls are mandatory, including diagnostics. Sanitize provider errors; do not expose headers or raw provider messages. Use least privilege and versioned contracts. Future separation must preserve boundaries.

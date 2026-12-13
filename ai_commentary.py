@@ -18,6 +18,7 @@ import war_intelligence
 import newsroom_editor
 import newsroom
 import ai_global_settings
+import ai_model_config
 
 DB_PATH = Path(__file__).resolve().parent / "data" / "clan.db"
 
@@ -76,7 +77,7 @@ def settings():
     return {
         "key": os.getenv("OPENAI_API_KEY", ""),
         "model": os.getenv(
-            "OPENAI_MODEL", "gpt-5-mini"
+            "OPENAI_MODEL", ai_model_config.DEFAULT_MODEL
         ),
         "enabled": persistent["enabled"],
         "budget": persistent["monthly_budget_usd"],
@@ -146,6 +147,8 @@ def log_blocked(db, purpose, reason, revision):
 
 
 def reserve(war_id, digest, purpose, facts, config):
+    reservation = ai_model_config.reservation(config["model"])
+
 
     with connect() as db:
 
@@ -192,7 +195,7 @@ def reserve(war_id, digest, purpose, facts, config):
                 "Daily AI request limit reached."
             )
 
-        if spent + RESERVATION > (
+        if spent + reservation > (
             persistent["monthly_budget_cents"] / 100
         ):
             log_blocked(
@@ -220,7 +223,7 @@ def reserve(war_id, digest, purpose, facts, config):
             purpose,
             config["model"],
             "pending",
-            RESERVATION,
+            reservation,
             json.dumps(facts, ensure_ascii=False)
         ))
 
@@ -235,7 +238,7 @@ def reserve(war_id, digest, purpose, facts, config):
         """, (
             infer_source_service(purpose),
             persistent["revision"],
-            RESERVATION,
+            reservation,
             row_id
         ))
 
@@ -346,13 +349,20 @@ def finish(row_id, status, title=None, text=None,
         }
 
         if input_tokens is not None and output_tokens is not None:
+            record = db.execute(
+                "SELECT model FROM ai_generations WHERE id=? AND status='pending'",
+                (row_id,)
+            ).fetchone()
+
+            if record is None:
+                return False
+
             values.update({
                 "input_tokens": input_tokens,
                 "output_tokens": output_tokens,
-                "estimated_cost": (
-                    input_tokens * INPUT_RATE
-                    + output_tokens * OUTPUT_RATE
-                ) / 1000000
+                "estimated_cost": ai_model_config.estimated_cost(
+                    record[0], input_tokens, output_tokens
+                )
             })
 
         assignments = ", ".join(
@@ -573,9 +583,7 @@ async def generate(war_id, war, kind, clan_tag,
         return None, "OpenAI API key unavailable."
 
     # Current costing is configured for GPT-5 mini.
-    if config["model"] not in (
-        "gpt-5-mini", "gpt-5-mini-2025-08-07"
-    ):
+    if not ai_model_config.supported(config["model"]):
         return None, "AI model pricing needs configuration."
 
     try:
@@ -642,7 +650,7 @@ async def generate(war_id, war, kind, clan_tag,
                         "model": config["model"],
                         "instructions": newsroom_editor.INSTRUCTIONS,
                         "input": content,
-                        "reasoning": {"effort": "minimal"},
+                        "reasoning": ai_model_config.reasoning(config["model"]),
                         "max_output_tokens": MAX_OUTPUT,
                         "store": False,
                         "text": {
