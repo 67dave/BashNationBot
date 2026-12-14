@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import around_the_league as atl
+import cwl_rule_provider as rule_provider
 
 ROOT = Path(__file__).resolve().parent
 
@@ -1369,7 +1370,7 @@ def render(results):
         "Live observations may change before publication.",
         "Projections use finalized average points per war.",
         "Projections are not probabilities.",
-        "League thresholds: November 2026 configuration."
+        "League thresholds: season-specific registry and rules; unknown assignments withheld."
     ]
 
     def out(*args):
@@ -1377,7 +1378,10 @@ def render(results):
 
     for r in results:
         for tag in r["tracked"]:
-            name, league, promotion, demotion = CLANS[tag]
+            name = CLANS[tag][0]
+            info = rule_provider.resolve(r["season"], tag, len(r.get("teams", {})))
+            league = info["league"] or "UNVERIFIED"
+            rules = info["rules"]
 
             out("\n" + "="*65)
             out(name, "|", league)
@@ -1391,6 +1395,11 @@ def render(results):
 
                 continue
 
+            if rules is None:
+                out("QUALIFICATION WITHHELD:", info.get("reason"))
+                continue
+            promotion = rules["promotion_slots"] or 1
+            demotion = rules["relegation_slots"]
             teams = r["teams"]
             own = teams[tag]
 
@@ -1407,11 +1416,6 @@ def render(results):
 
             best, worst = rank_bounds(teams, tag)
 
-            # In a shortened group, empty bottom
-            # positions absorb relegation slots.
-            demotion = max(
-                0, demotion-(8-len(teams))
-            )
 
             safe_rank = len(teams)-demotion
 
@@ -1460,7 +1464,7 @@ def render(results):
 
             target = (
                 "CHAMPIONSHIP"
-                if league == "Champion I"
+                if not rules["promotion_slots"]
                 else "PROMOTION"
             )
 
@@ -1500,7 +1504,7 @@ def render(results):
             leader = ranked[0][1]["current"]
 
             out(
-                "Points behind promotion boundary:",
+                "Stars behind primary target boundary:",
                 max(0,boundary-own["current"])
             )
 

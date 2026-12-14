@@ -546,7 +546,14 @@ def collect(season=None, structured=None):
                     out("Round:", rnd)
 
                     for tag in tracked:
-                        name, league, target, _ = race.CLANS[tag]
+                        name = race.CLANS[tag][0]
+                        info = race.rule_provider.resolve(season, tag, len(names))
+                        rules = info["rules"]
+                        if rules is None:
+                            out(name, "QUALIFICATION WITHHELD:", info.get("reason"))
+                            continue
+                        league = info["league"]
+                        target = rules["promotion_slots"] or 1
 
                         lo, hi = bounds(base, matches, tag, totals)
 
@@ -593,19 +600,13 @@ def collect(season=None, structured=None):
                                         base, matches, tag, totals
                                     )
 
-                                    _, _, promotion, demotion = (
-                                        race.CLANS[tag]
-                                    )
-
-                                    demotion = max(
-                                        0,
-                                        demotion - (8-len(names))
-                                    )
+                                    promotion = rules["promotion_slots"]
+                                    demotion = rules["relegation_slots"]
 
                                     objectives = {
                                         "first_place": 1,
                                         "promotion": (
-                                            None if league == "Champion I"
+                                            None if not promotion
                                             else promotion
                                         ),
                                         "relegation_safety": (
@@ -671,6 +672,7 @@ def collect(season=None, structured=None):
                                         "clan_tag": tag,
                                         "clan_name": name,
                                         "league": league,
+                                        "league_rules": info,
                                         "round": rnd,
                                         "group_size": len(names),
                                         "season_finalized": all(

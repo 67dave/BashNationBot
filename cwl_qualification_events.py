@@ -13,7 +13,7 @@ import cwl_qualification_unified as qualification
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "data/qualification_events.db"
-VERSION = "0.19N-C6"
+VERSION = "0.19N-C6-rules-guard1"
 MAX_AGE = 900
 
 EXPECTED = {
@@ -194,6 +194,39 @@ def record(db, clan, kind, previous, current, now):
     )
 
 
+def verify_migration(db, data):
+    """Private detection only for the explicitly migrated December baseline.
+
+    Never silently rebaseline an old ledger, or authorize public publication.
+    Must run inside the same write transaction as the event update.
+    """
+    if data.get("publication_allowed") is not False:
+        raise ValueError("Private-only qualification payload required")
+    if data.get("integration_candidate") is not True:
+        raise ValueError("Expected season-aware qualification payload")
+    for clan in data["clans"]:
+        season, tag = clan["season"], clan["clan_tag"]
+        if season != "2026-12":
+            raise ValueError("Season not enabled for migrated event detection")
+        row = db.execute("""
+            SELECT replacement_snapshot FROM qualification_rules_migrations
+            WHERE season=? AND clan_tag=? AND migration_version=?
+        """, (season, tag, "CWL-RULES-1.0")).fetchone()
+        state = db.execute("""
+            SELECT snapshot_json, group_id FROM qualification_state
+            WHERE season=? AND clan_tag=?
+        """, (season, tag)).fetchone()
+        if row is None or state is None:
+            raise ValueError("Audited migration missing: " + tag)
+        migrated = json.loads(row[0])
+        previous = json.loads(state[0])
+        rules = clan.get("league_rules")
+        if not rules or rules != migrated.get("league_rules") or rules != previous.get("league_rules"):
+            raise ValueError("Rules evidence changed; explicit review required: " + tag)
+        if (clan.get("source_evidence") or {}).get("group_id") != state[1]:
+            raise ValueError("Group identity changed; explicit review required: " + tag)
+
+
 def update(db, data, now=None):
     now = now or utcnow()
     clans = data["clans"]
@@ -208,6 +241,7 @@ def update(db, data, now=None):
     db.execute("BEGIN IMMEDIATE")
 
     try:
+        verify_migration(db, data)
         for clan in clans:
             season = clan["season"]
             tag = clan["clan_tag"]

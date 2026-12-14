@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import cwl_race_intelligence as race
 
-VERSION = "0.19K-A"
+VERSION = "0.19K-A-season-candidate1"
 
 
 def objective(result, tag, places):
@@ -60,9 +60,12 @@ def summarize(result, tag):
     teams = result["teams"]
     own = teams[tag]
 
-    name, league, promotion, demotion = race.CLANS[tag]
-
-    demotion = max(0, demotion - (8 - len(teams)))
+    name = race.CLANS[tag][0]
+    info = race.rule_provider.resolve(result["season"], tag, len(teams))
+    league = info["league"] or "UNVERIFIED"
+    rules = info["rules"]
+    promotion = rules["promotion_slots"] if rules else None
+    demotion = rules["relegation_slots"] if rules else None
 
     issues = list(result.get("issues") or [])
 
@@ -80,13 +83,14 @@ def summarize(result, tag):
 
     promotion_status = (
         {"status": "NOT_APPLICABLE"}
-        if league == "Champion I"
+        if promotion == 0
+        else {"status": "UNVERIFIED"} if promotion is None
         else objective(result, tag, promotion)
     )
 
     safety = (
         objective(result, tag, len(teams) - demotion)
-        if demotion else {"status": "NOT_APPLICABLE"}
+        if demotion else {"status": "UNVERIFIED" if demotion is None else "NOT_APPLICABLE"}
     )
 
     projected = own.get("adjusted_projection")
@@ -104,6 +108,8 @@ def summarize(result, tag):
     return {
         "version": VERSION,
         "source_evidence": result.get("source_evidence"),
+        "league_rules": info,
+        "qualification_rules_valid": rules is not None,
         "clan_tag": tag,
         "clan_name": name,
         "league": league,
@@ -151,7 +157,8 @@ def collect(season=None):
     for result in race.collect(season):
         for tag in result["tracked"]:
             if tag not in result.get("teams", {}):
-                name, league, _, _ = race.CLANS[tag]
+                name = race.CLANS[tag][0]
+                league = "UNVERIFIED"
 
                 output.append({
                     "version": VERSION,

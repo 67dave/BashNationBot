@@ -128,7 +128,35 @@ def collect(season=None):
                 summary, utcnow()
             )
 
-            if problem:
+            summary["scoring_valid"] = bool(
+                summary.get("data_valid")
+            )
+            summary["qualification_event_eligible"] = (
+                problem is None
+            )
+            summary["qualification_event_issue"] = problem
+
+            rules_only_unverified = (
+                problem == "Unverified objective"
+                and summary["scoring_valid"]
+                and summary.get("qualification_rules_valid")
+                    is False
+                and summary.get("first_place", {}).get("status")
+                    in ("CLINCHED", "ELIMINATED", "CONTENDING")
+                and summary.get("promotion", {}).get("status")
+                    == "UNVERIFIED"
+                and summary.get(
+                    "relegation_safety", {}
+                ).get("status") == "UNVERIFIED"
+            )
+
+            if rules_only_unverified:
+                summary.setdefault(
+                    "qualification_issues", []
+                ).append(problem)
+
+            if problem and not rules_only_unverified:
+                summary["scoring_valid"] = False
                 summary["data_valid"] = False
 
                 summary.setdefault(
@@ -203,6 +231,15 @@ def collect(season=None):
                 c["data_valid"] for c in clans.values()
             )
         ),
+        "scoring_valid": (not issues and all(
+            c.get("scoring_valid") is True for c in clans.values()
+        )),
+        "qualification_rules_valid": (not issues and all(
+            c.get("qualification_rules_valid") is True for c in clans.values()
+        )),
+        "qualification_event_eligible": (not issues and all(
+            c.get("qualification_event_eligible") is True for c in clans.values()
+        )),
         "issues": issues,
         "scoring_definitions": {
             "finalized": "Stars from all finalized wars",

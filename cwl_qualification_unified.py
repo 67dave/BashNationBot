@@ -7,7 +7,7 @@ from pathlib import Path
 import cwl_qualification as legacy
 import cwl_round_scenarios as advanced
 
-VERSION = "0.19N-C5"
+VERSION = "0.19N-C5-season-candidate1"
 
 
 def observations(rows):
@@ -37,6 +37,8 @@ def reconcile(old, new):
 
         checks = {
             "legacy_valid": old["data_valid"],
+            "league_rules": (old.get("qualification_rules_valid") is True
+                             and old["league_rules"] == new["league_rules"]),
             "clan": old["clan_tag"] == new["clan_tag"],
             "season": old["season"] == new["season"],
             "group": new["group_id"] == b["group_id"],
@@ -166,6 +168,8 @@ def collect(season=None):
     data["unified_provider_version"] = VERSION
 
     data["authority_mode"] = "LEGACY_WITH_COMPARISON"
+    data["publication_allowed"] = False
+    data["integration_candidate"] = True
 
     return data
 
