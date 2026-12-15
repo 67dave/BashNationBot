@@ -72,6 +72,12 @@ backup_db \
     "$BASE/data/cwl_rules/league_history.db" \
     "$BASE/backups/cwl_rules/league_history-$STAMP.db"
 
+mkdir -p "$BASE/backups/broadcast_archive"
+
+backup_db \
+    "$BASE/data/broadcast_archive/ledger.db" \
+    "$BASE/backups/broadcast_archive/ledger-$STAMP.db"
+
 if [ -d "$BASE/data/featured" ]; then
     mkdir -p "$BASE/backups/featured"
 
@@ -94,7 +100,7 @@ find "$BASE/backups" -maxdepth 1 \
     -type f -name 'clan-*.db' \
     -mtime +30 -print -delete
 
-for folder in family special featured records cwl_rules; do
+for folder in family special featured records cwl_rules broadcast_archive; do
     if [ -d "$BASE/backups/$folder" ]; then
         find "$BASE/backups/$folder" \
             -maxdepth 1 -type f -name '*.db' \
