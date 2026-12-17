@@ -19,22 +19,22 @@ MODELS = [
         "clan_roster_history"
     ),
     (
-        "Mad RaM", "#9YL08J2J", radar.FAMILY,
+        "Mad RaM", "#FAMILYCLAN_2", radar.FAMILY,
         "upgrades", "current_levels",
         "old_level", "player_history", "roster_history"
     ),
     (
-        "I Hawks", "#YGURGL90", radar.FAMILY,
+        "I Hawks", "#FAMILYCLAN_3", radar.FAMILY,
         "upgrades", "current_levels",
         "old_level", "player_history", "roster_history"
     ),
     (
-        "The Shadow Gate", "#89RCGLJG", radar.FAMILY,
+        "The Shadow Gate", "#FAMILYCLAN_4", radar.FAMILY,
         "upgrades", "current_levels",
         "old_level", "player_history", "roster_history"
     ),
     (
-        "Bash CWL", "#2CUVRG8Q0", radar.SPECIAL,
+        "Bash CWL", "#FAMILYCLAN_5", radar.SPECIAL,
         "special_upgrades", "special_levels",
         "previous_level", "special_player_history",
         "special_roster_history"

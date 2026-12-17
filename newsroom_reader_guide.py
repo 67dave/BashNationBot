@@ -7,10 +7,10 @@ GUIDE_VERSION = "1.3"
 
 CLANS = [
     ("#BashNation", "#YOURCLANTAG", "Home clan"),
-    ("Mad RaM", "#9YL08J2J", "Main family clan"),
-    ("I Hawks", "#YGURGL90", "Affiliate clan"),
-    ("The Shadow Gate", "#89RCGLJG", "Affiliate clan"),
-    ("Bash CWL", "#2CUVRG8Q0", "Additional tracked CWL clan"),
+    ("Mad RaM", "#FAMILYCLAN_2", "Main family clan"),
+    ("I Hawks", "#FAMILYCLAN_3", "Affiliate clan"),
+    ("The Shadow Gate", "#FAMILYCLAN_4", "Affiliate clan"),
+    ("Bash CWL", "#FAMILYCLAN_5", "Additional tracked CWL clan"),
 ]
 
 SECTIONS = [

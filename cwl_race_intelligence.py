@@ -15,10 +15,10 @@ ROOT = Path(__file__).resolve().parent
 
 CLANS = {
     "#YOURCLANTAG": ("BashNation", "Master III", 2, 2),
-    "#9YL08J2J": ("Mad RaM", "Champion I", 1, 2),
-    "#YGURGL90": ("I Hawks", "Champion I", 1, 2),
-    "#89RCGLJG": ("The Shadow Gate", "Master II", 2, 2),
-    "#2CUVRG8Q0": ("Bash CWL", "Crystal I", 2, 2),
+    "#FAMILYCLAN_2": ("Mad RaM", "Champion I", 1, 2),
+    "#FAMILYCLAN_3": ("I Hawks", "Champion I", 1, 2),
+    "#FAMILYCLAN_4": ("The Shadow Gate", "Master II", 2, 2),
+    "#FAMILYCLAN_5": ("Bash CWL", "Crystal I", 2, 2),
 }
 
 

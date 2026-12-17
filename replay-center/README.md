@@ -5,7 +5,7 @@ A standalone, mobile-friendly Clash of Clans video intake and private review sit
 ## What it does
 
 - Accepts MP4, MOV, WebM, and M4V videos up to 1 GiB each.
-- Collects player name, optional player tag, clan, replay title, notes, and an explicit yes/no broadcast permission choice. Clan options include Bash Nation, Mad RaM, The Shadow Gate, and I Hawks (`#YGURGL90`, Champion League I).
+- Collects player name, optional player tag, clan, replay title, notes, and an explicit yes/no broadcast permission choice. Clan options include Bash Nation, Mad RaM, The Shadow Gate, and I Hawks (`#FAMILYCLAN_3`, Champion League I).
 - Requires the submitter to confirm they have permission to submit the video, including identifiable voices/players.
 - Keeps video files outside the public web root. Only signed-in admins can preview, download, update review status, or delete a replay. The review desk uses one column of replay cards, with submission details above each preview and its controls.
 - Shows upload progress and a separate success screen; after a confirmed upload, the form is hidden and submitters can choose “Submit another replay.” It advises submitters to keep the page open while larger videos upload.

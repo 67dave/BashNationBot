@@ -12,9 +12,9 @@ BASE = Path(__file__).resolve().parent
 DB = BASE / "data/family/players.db"
 
 CLANS = {
-    "#9YL08J2J": "Mad RaM",
-    "#YGURGL90": "I Hawks",
-    "#89RCGLJG": "The Shadow Gate"
+    "#FAMILYCLAN_2": "Mad RaM",
+    "#FAMILYCLAN_3": "I Hawks",
+    "#FAMILYCLAN_4": "The Shadow Gate"
 }
 
 TOKEN = dotenv_values(BASE / ".env")["COC_API_TOKEN"]

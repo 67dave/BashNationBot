@@ -13,10 +13,10 @@ SPECIAL = BASE / "data/special/bash_cwl.db"
 
 CLANS = [
     ("#YOURCLANTAG", "#BashNation", MAIN),
-    ("#9YL08J2J", "Mad RaM", MAIN),
-    ("#YGURGL90", "I Hawks", MAIN),
-    ("#89RCGLJG", "The Shadow Gate", MAIN),
-    ("#2CUVRG8Q0", "Bash CWL", SPECIAL)
+    ("#FAMILYCLAN_2", "Mad RaM", MAIN),
+    ("#FAMILYCLAN_3", "I Hawks", MAIN),
+    ("#FAMILYCLAN_4", "The Shadow Gate", MAIN),
+    ("#FAMILYCLAN_5", "Bash CWL", SPECIAL)
 ]
 
 
@@ -425,7 +425,7 @@ def progression():
                 r["clan_tag"]
                 if "clan_tag" in r.keys()
                 else (
-                    "#2CUVRG8Q0"
+                    "#FAMILYCLAN_5"
                     if path == SPECIAL
                     else "#YOURCLANTAG"
                 )

@@ -16,9 +16,9 @@ DB = Path(__file__).resolve().parent / "data/clan.db"
 
 FAMILY = {
     "#YOURCLANTAG": "BashNation",
-    "#9YL08J2J": "Mad RaM",
-    "#YGURGL90": "Hawks",
-    "#89RCGLJG": "The Shadow Gate"
+    "#FAMILYCLAN_2": "Mad RaM",
+    "#FAMILYCLAN_3": "Hawks",
+    "#FAMILYCLAN_4": "The Shadow Gate"
 }
 
 EASTERN = ZoneInfo("America/New_York")
@@ -584,9 +584,9 @@ def collect(season=None):
 
     priority = {
         "#YOURCLANTAG": 0,
-        "#9YL08J2J": 1,
-        "#YGURGL90": 2,
-        "#89RCGLJG": 3
+        "#FAMILYCLAN_2": 1,
+        "#FAMILYCLAN_3": 2,
+        "#FAMILYCLAN_4": 3
     }
 
     reports.sort(

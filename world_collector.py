@@ -20,7 +20,7 @@ DB = DATA / "world.db"
 # Independent clan first, followed by
 # 33 archived December CWL opponents.
 TAGS = """
-2RJGLYJUP
+EXTERNALCLAN_2
 292UP802
 29RQ8JJV
 2G02Y22JV

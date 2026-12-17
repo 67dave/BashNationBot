@@ -12,7 +12,7 @@ import family_intelligence as engine
 
 BASE = Path(__file__).resolve().parent
 DB = BASE / "data/special/bash_cwl.db"
-TAG = "#2CUVRG8Q0"
+TAG = "#FAMILYCLAN_5"
 
 engine.DB = DB
 engine.CONFIG = BASE / "special_clans.json"

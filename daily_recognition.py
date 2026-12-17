@@ -17,9 +17,9 @@ RECORDS = BASE / "data/records/record_history.db"
 
 CLANS = {
     "#YOURCLANTAG": "#BashNation",
-    "#9YL08J2J": "Mad RaM",
-    "#YGURGL90": "I Hawks",
-    "#89RCGLJG": "The Shadow Gate"
+    "#FAMILYCLAN_2": "Mad RaM",
+    "#FAMILYCLAN_3": "I Hawks",
+    "#FAMILYCLAN_4": "The Shadow Gate"
 }
 
 

@@ -21,13 +21,13 @@ HOME = "#YOURCLANTAG"
 
 CLANS = {
     "#YOURCLANTAG": "BashNation",
-    "#9YL08J2J": "Mad RaM",
-    "#YGURGL90": "I Hawks",
-    "#89RCGLJG": "The Shadow Gate",
-    "#2CUVRG8Q0": "Bash CWL"
+    "#FAMILYCLAN_2": "Mad RaM",
+    "#FAMILYCLAN_3": "I Hawks",
+    "#FAMILYCLAN_4": "The Shadow Gate",
+    "#FAMILYCLAN_5": "Bash CWL"
 }
 
-SPECIAL = "#2CUVRG8Q0"
+SPECIAL = "#FAMILYCLAN_5"
 
 CHOICES = [
     app_commands.Choice(name=name, value=tag)

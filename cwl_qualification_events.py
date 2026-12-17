@@ -18,10 +18,10 @@ MAX_AGE = 900
 
 EXPECTED = {
     "#YOURCLANTAG",
-    "#9YL08J2J",
-    "#YGURGL90",
-    "#89RCGLJG",
-    "#2CUVRG8Q0"
+    "#FAMILYCLAN_2",
+    "#FAMILYCLAN_3",
+    "#FAMILYCLAN_4",
+    "#FAMILYCLAN_5"
 }
 
 OBJECTIVES = {

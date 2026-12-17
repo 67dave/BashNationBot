@@ -16,6 +16,8 @@
 #     /root/bash-nation-github/ALLOW_PUBLIC_APPS (an explicit decision).
 #   - This script and its systemd units are preserved (sanitized) under
 #     operations/, with a restore checklist in operations/PRESERVATION-COVERAGE.md.
+#   - Other clans' tags are replaced with placeholders using a root-only list,
+#     /root/bash-nation-github/scrub-tags.txt (never published).
 #   - Findings now include a line number (never the matched value).
 #   - A stopped bash-nation-bot no longer turns a successful push into a
 #     failed unit.
@@ -158,6 +160,52 @@ patterns = [
     r"138\.68\.250\.137"
 ]
 
+# v2: other clans' tags are replaced with placeholders before anything is
+# published. The list lives in a root-only file outside the repository, one
+# "TAG PLACEHOLDER" pair per line (blank lines and lines starting with ";"
+# are ignored). The home clan tag is handled exactly as before.
+SCRUB_FILE = Path("/root/bash-nation-github/scrub-tags.txt")
+family_scrub = []
+
+if SCRUB_FILE.is_file():
+    for raw in SCRUB_FILE.read_text().splitlines():
+        raw = raw.strip()
+        if not raw or raw.startswith(";"):
+            continue
+        parts = raw.split()
+        tag = parts[0].lstrip("#").upper()
+        placeholder = parts[1] if len(parts) == 2 else ""
+        if not re.fullmatch(r"[0289PYLQGRJCUV]{3,12}", tag) or \
+                not re.fullmatch(r"[A-Z][A-Z0-9_]{2,30}", placeholder):
+            raise SystemExit("STOP: Invalid line in scrub-tags.txt")
+        family_scrub.append((
+            re.compile(
+                r"(?<![0-9A-Za-z])(#|%23)?" + re.escape(tag)
+                + r"(?![0-9A-Za-z])",
+                re.IGNORECASE,
+            ),
+            placeholder,
+        ))
+    print("Clan tag replacements loaded:", len(family_scrub))
+else:
+    raise SystemExit(
+        "STOP: /root/bash-nation-github/scrub-tags.txt not found. "
+        "Restore it, or create an empty file to turn replacement off."
+    )
+
+
+def scrub_family(text):
+    for rx, placeholder in family_scrub:
+        text = rx.sub(
+            lambda m, p=placeholder: (m.group(1) or "") + p, text
+        )
+    return text
+
+
+def scrub(text):
+    return scrub_family(text.replace("#YOURCLANTAG", "#YOURCLANTAG"))
+
+
 findings = []
 count = 0
 
@@ -179,9 +227,7 @@ for path in sorted(prod.glob("*.py")):
 
     source = path.read_text()
 
-    source = source.replace(
-        "#YOURCLANTAG", "#YOURCLANTAG"
-    )
+    source = scrub(source)
 
     if path.name == "automatic_ai.py":
         source = source.replace(
@@ -217,7 +263,7 @@ for name in documentation_files:
     relative = "docs/" + name
     if not source_path.is_file() or source_path.is_symlink():
         raise SystemExit("STOP: Missing or unsafe documentation: " + relative)
-    content = source_path.read_text()
+    content = scrub_family(source_path.read_text())
     for key, value in secrets.items():
         if value in content:
             findings.append((relative, key))
@@ -249,9 +295,7 @@ for item in utilities:
 
     content = item.read_text()
 
-    content = content.replace(
-        "#YOURCLANTAG", "#YOURCLANTAG"
-    )
+    content = scrub(content)
 
     for key, value in secrets.items():
         if value in content:
@@ -319,7 +363,7 @@ for source_path, relative in extra:
         raise SystemExit("STOP: Missing or unsafe source: " + relative)
 
     content = source_path.read_text()
-    content = content.replace("#YOURCLANTAG", "#YOURCLANTAG")
+    content = scrub(content)
 
     if source_path.suffix == ".py":
         compile(content, relative, "exec")
@@ -439,7 +483,7 @@ if preserve_apps:
                     findings.append((relative, "Not readable as text"))
                     continue
 
-                content = content.replace("#YOURCLANTAG", "#YOURCLANTAG")
+                content = scrub(content)
 
                 if path.suffix == ".py":
                     compile(content, relative, "exec")
@@ -476,7 +520,7 @@ for source_path, relative in self_items:
         print("WARN: not found, not preserved:", source_path)
         continue
     content = source_path.read_text()
-    content = content.replace("#YOURCLANTAG", "#YOURCLANTAG")
+    content = scrub(content)
     content = re.sub(r"(?<!\d)\d{17,20}(?!\d)", "0", content)
     scan(relative, content)
     write_stage(relative, content)
@@ -510,6 +554,12 @@ lines += [
     "",
     "Credentials, .env files, databases, backups, logs, release ZIPs,",
     "private source tarballs, media, anything over 512 KiB.",
+    "",
+    "## Clan tags",
+    "",
+    "Clan tags are replaced with placeholders before publishing (" + str(len(family_scrub)) + " other-clan",
+    "rules loaded on the last run). The replacement list is kept off GitHub in",
+    "the server's preservation folder; restore it with the server.",
     "",
     "## Restore checklist for a rebuilt server",
     "",

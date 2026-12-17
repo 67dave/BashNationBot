@@ -10,12 +10,21 @@ so it changes only when what is preserved changes.
 
 ## Standalone applications
 
-- Skipped on the last run: repository is public or its visibility could not be confirmed (HTTP 200)
+- apps/player-war: 10 files (from /opt/bnsn-player-war)
+- apps/archive-bridge: 9 files (from /opt/bnsn-archive-bridge)
+- apps/atw-gateway: 8 files (from /opt/bnsn-atw-gateway)
+- apps/atw-activation: 10 files (from /opt/bnsn-atw-activation)
 
 ## Never preserved here
 
 Credentials, .env files, databases, backups, logs, release ZIPs,
 private source tarballs, media, anything over 512 KiB.
+
+## Clan tags
+
+Clan tags are replaced with placeholders before publishing (6 other-clan
+rules loaded on the last run). The replacement list is kept off GitHub in
+the server's preservation folder; restore it with the server.
 
 ## Restore checklist for a rebuilt server
 

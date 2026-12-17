@@ -25,9 +25,9 @@ STORAGE_QUOTA = 10 * 1024 * 1024 * 1024
 ALLOWED_EXTENSIONS = {"mp4", "mov", "webm", "m4v"}
 CLANS = [
     ("Bash Nation", "#YOURCLANTAG", ""),
-    ("Mad RaM", "#9YL08J2J", ""),
-    ("The Shadow Gate", "#89RCGLJG", ""),
-    ("I Hawks", "#YGURGL90", "Champion League I"),
+    ("Mad RaM", "#FAMILYCLAN_2", ""),
+    ("The Shadow Gate", "#FAMILYCLAN_4", ""),
+    ("I Hawks", "#FAMILYCLAN_3", "Champion League I"),
     ("Other / guest clan", "Other", ""),
 ]
 

@@ -386,7 +386,7 @@ def upgrades(start):
                 r["clan_tag"]
                 if "clan_tag" in r.keys()
                 else (
-                    "#2CUVRG8Q0"
+                    "#FAMILYCLAN_5"
                     if path == radar.SPECIAL
                     else "#YOURCLANTAG"
                 )

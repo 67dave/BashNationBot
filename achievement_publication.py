@@ -80,7 +80,7 @@ def build(events):
             event["clan_tag"]
         )
 
-        if event["clan_tag"] == "#9YL08J2J":
+        if event["clan_tag"] == "#FAMILYCLAN_2":
             clan += " — Main family clan"
 
         embed.add_field(

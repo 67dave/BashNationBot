@@ -322,13 +322,13 @@ def register(bot):
             name="#BashNation", value="#YOURCLANTAG"
         ),
         app_commands.Choice(
-            name="Mad RaM", value="#9YL08J2J"
+            name="Mad RaM", value="#FAMILYCLAN_2"
         ),
         app_commands.Choice(
-            name="I Hawks", value="#YGURGL90"
+            name="I Hawks", value="#FAMILYCLAN_3"
         ),
         app_commands.Choice(
-            name="The Shadow Gate", value="#89RCGLJG"
+            name="The Shadow Gate", value="#FAMILYCLAN_4"
         )
     ])
     async def leaderboard(
