@@ -1,0 +1,20 @@
+[Unit]
+Description=BNSN read-only player war intelligence connection
+[Service]
+Type=exec
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bnsn-player-war
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-player-war/entry.py
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=50
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+MemoryMax=256M
+TasksMax=8

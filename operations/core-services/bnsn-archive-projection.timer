@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh private newsroom projection every five minutes
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=bnsn-archive-projection.service
+[Install]
+WantedBy=timers.target

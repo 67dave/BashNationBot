@@ -1,0 +1,11 @@
+[Unit]
+Description=BNSN home-clan player collection
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=6h
+AccuracySec=1s
+Unit=bnsn-core-collector@players.service
+
+[Install]
+WantedBy=timers.target

@@ -1,5 +1,7 @@
 #!/bin/bash
-# bash-nation-save v2 (December 17, 2026)
+# bash-nation-save v2.1 (December 17, 2026)
+# Additive preservation: independent collectors, approved release source,
+# exact live service definitions. Existing security/commit flow unchanged.
 #
 # Usage:
 #   bash-nation-save VERSION "Description"     interactive, tagged release
@@ -32,6 +34,7 @@ flock -n 9 || {
     exit 1
 }
 
+export BNSN_PRESERVATION_SELF="$(readlink -f -- "${BASH_SOURCE[0]}")"
 export GIT_TERMINAL_PROMPT=0
 export GIT_SSH_COMMAND="ssh -i /root/.ssh/bashnation_github -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
 
@@ -401,8 +404,10 @@ APPS = [
     ("apps/archive-bridge", Path("/opt/bnsn-archive-bridge")),
     ("apps/atw-gateway", Path("/opt/bnsn-atw-gateway")),
     ("apps/atw-activation", Path("/opt/bnsn-atw-activation")),
+    ("apps/core-collectors", Path("/opt/bnsn-core-collectors")),
+    ("release-sources/2026-12-17", Path("/root/bash-nation-github/approved-release-sources-20261217-v1")),
 ]
-APP_SUFFIXES = {".py", ".md", ".service", ".timer", ".conf", ".sh"}
+APP_SUFFIXES = {".py", ".md", ".service", ".timer", ".socket", ".conf", ".sh"}
 APP_SKIP_DIRS = {
     ".git", ".venv", "venv", "__pycache__", "node_modules", "data",
     "backups", "releases", "dist", "build", ".pytest_cache", ".mypy_cache",
@@ -436,8 +441,34 @@ def write_stage(relative, content):
 
 
 coverage = []
+app_secrets = {}
 
 if preserve_apps:
+    # Version-pinned, root-private approved source tree, not arbitrary /root files.
+    import hashlib
+    import json
+    approved_root = Path("/root/bash-nation-github/approved-release-sources-20261217-v1")
+    manifest = approved_root / "MANIFEST.json"
+    if (approved_root.is_symlink() or not approved_root.is_dir()
+            or approved_root.stat().st_uid != 0
+            or approved_root.stat().st_mode & 0o077
+            or not manifest.is_file() or manifest.is_symlink()
+            or hashlib.sha256(manifest.read_bytes()).hexdigest() != "c968f4554068db0db806cb9838ad75fda62d9223b64e3cc5f7ffdd28a65b52f3"):
+        raise SystemExit("STOP: Approved release-source manifest unavailable or changed.")
+    expected = json.loads(manifest.read_text())
+    actual = set()
+    for path in approved_root.rglob("*"):
+        if path.is_symlink() or (not path.is_dir() and not path.is_file()):
+            raise SystemExit("STOP: Unsafe path in approved release-source directory.")
+        if path.is_file() and path != manifest:
+            relative = path.relative_to(approved_root).as_posix()
+            if (relative not in expected or path.stat().st_size > APP_MAX_BYTES
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != expected[relative]):
+                raise SystemExit("STOP: Approved release source changed: " + relative)
+            actual.add(relative)
+    if actual != set(expected):
+        raise SystemExit("STOP: Approved release-source file set changed.")
+
     for repo_dir, root in APPS:
         if root.is_symlink() or not root.is_dir():
             raise SystemExit(
@@ -454,6 +485,7 @@ if preserve_apps:
                     ):
                         local_secrets[key] = value
 
+        app_secrets[repo_dir] = local_secrets
         included = 0
         oversized = []
 
@@ -485,6 +517,9 @@ if preserve_apps:
 
                 content = scrub(content)
 
+                if repo_dir == "release-sources/2026-12-17" and path.suffix == ".md":
+                    content = re.sub(r"(?m)^[ \t]+$", "", content)
+
                 if path.suffix == ".py":
                     compile(content, relative, "exec")
 
@@ -502,9 +537,42 @@ if preserve_apps:
         print("Prepared application:", repo_dir, "files:", included)
         coverage.append((repo_dir, str(root), included))
 
+    # Explicit service-unit allowlist; never recurse through /etc or capture
+    # runtime state. The corresponding app's exact-value scan is retained.
+    unit_sources = [
+        ("bnsn-core-collector@.service", "apps/core-collectors"),
+        ("bnsn-core-wars.timer", "apps/core-collectors"),
+        ("bnsn-core-players.timer", "apps/core-collectors"),
+        ("bnsn-player-war.socket", "apps/player-war"),
+        ("bnsn-player-war@.service", "apps/player-war"),
+        ("bnsn-archive-bridge.socket", "apps/archive-bridge"),
+        ("bnsn-archive-bridge@.service", "apps/archive-bridge"),
+        ("bnsn-archive-projection.service", "apps/archive-bridge"),
+        ("bnsn-archive-projection.timer", "apps/archive-bridge"),
+        ("bnsn-atw-rc2.socket", "apps/atw-gateway"),
+        ("bnsn-atw-rc2@.service", "apps/atw-gateway"),
+        ("bnsn-atw-activation.socket", "apps/atw-activation"),
+        ("bnsn-atw-activation@.service", "apps/atw-activation"),
+    ]
+    unit_count = 0
+    for unit_name, repo_dir in unit_sources:
+        source_path = Path("/etc/systemd/system") / unit_name
+        if (not source_path.is_file() or source_path.is_symlink()
+                or source_path.stat().st_size > APP_MAX_BYTES):
+            raise SystemExit("STOP: Missing or unsafe service definition: " + unit_name)
+        relative = "operations/core-services/" + unit_name
+        content = scrub(source_path.read_text())
+        scan(relative, content, app_secrets[repo_dir])
+        if TAG_LIKE.search(content):
+            print("WARN: clan-tag-like text, review before publishing:", relative)
+        write_stage(relative, content)
+        print("Prepared service:", relative)
+        unit_count += 1
+    coverage.append(("operations/core-services", "/etc/systemd/system", unit_count))
+
 # Preserve this process itself (sanitized) so a rebuilt server can restore it.
 self_items = [
-    (Path("/usr/local/bin/bash-nation-save"), "operations/bash-nation-save"),
+    (Path(os.environ["BNSN_PRESERVATION_SELF"]), "operations/bash-nation-save"),
     (
         Path("/etc/systemd/system/bash-nation-github.service"),
         "operations/bash-nation-github.service",
@@ -530,7 +598,7 @@ for source_path, relative in self_items:
 lines = [
     "# Preservation coverage",
     "",
-    "Written by bash-nation-save v2 on every run. It carries no timestamps,",
+    "Written by bash-nation-save v2.1 on every run. It carries no timestamps,",
     "so it changes only when what is preserved changes.",
     "",
     "## Core and Discord",
@@ -549,6 +617,14 @@ if preserve_apps:
 else:
     lines.append("- Skipped on the last run: " + apps_note)
 lines += [
+    "",
+    "## Release source and deployment definitions",
+    "",
+    "Release source is a sanitized review/development copy, not the exact original ZIP.",
+    "Original checksums, baseline metadata and immutable archives remain in private continuity storage.",
+    "Restore the approved source directory from private recovery before running this workflow.",
+    "Core collector ownership marker and runtime state are restored only under the controlled recovery procedure.",
+    "Live service definitions are preserved for review; never start duplicate collectors or Discord sessions.",
     "",
     "## Never preserved here",
     "",
@@ -571,7 +647,8 @@ lines += [
     "3. Install the GitHub deploy key (never stored in the repository) and check",
     "   it with `git ls-remote origin`.",
     "4. systemctl daemon-reload; systemctl enable --now bash-nation-github.timer",
-    "5. bash-nation-save --dry-run, then start the service once and confirm the",
+    "5. Restore the approved release-source directory and reviewed collector/gateway service definitions.",
+    "6. bash-nation-save --dry-run, then start the service once and confirm the",
     "   remote HEAD matches the local HEAD.",
     "",
 ]

@@ -1,0 +1,11 @@
+[Unit]
+Description=BNSN home-clan war collection
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=5min
+AccuracySec=1s
+Unit=bnsn-core-collector@wars.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=BNSN Around the World ATW read-only connection
+[Service]
+Type=exec
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bnsn-atw-gateway
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-atw-gateway/atw_rc2_entry.py
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+MemoryMax=128M

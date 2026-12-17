@@ -1,0 +1,17 @@
+[Unit]
+Description=Refresh sanitized private newsroom projection
+[Service]
+Type=oneshot
+User=root
+Group=root
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-archive-bridge/project_entry.py
+TimeoutStartSec=45
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/bnsn-archive-bridge
+RestrictAddressFamilies=AF_UNIX
+UMask=0077
+MemoryMax=256M
+TasksMax=8

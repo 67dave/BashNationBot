@@ -1,0 +1,15 @@
+# Shared Intelligence Gateway v1.0 — isolated stage
+
+Linux Unix stream socketpair test harness only; no installed listener, service, consumer permissions or API calls. The harness uses its own UID and one clan grant at a time. A production permissions map is not provided. The database is opened mode=ro, query_only, with a bounded read transaction. No automatic notification decisions are authorized.
+
+UTF-8 JSON object, LF terminated, one request per connection; 4096-byte request and 1 MiB response limits. Linux SO_PEERCRED UID checked before reading. Two-second read and write deadlines, five-second SQLite progress deadline, one-second SQLite lock timeout. The harness runs sequentially. No production concurrency or sustained resource acceptance yet.
+
+Requests: schema_version integer 1, operation war_state or competitive_events, clan_tag exact registered family tag. Event requests optionally accept after (nonnegative integer sequence, default 0) and limit (1–100, default 50). No SQL or additional fields. Clan authorization enforced independently of request validation.
+
+Event success: ok, schema_version, contract_status, clan_tag, events (existing ledger revision payloads), next_cursor, has_more, coverage, notification_decision_eligible. All delivery_eligible flags forced false. Consumer owns cursor; only advance after processing; no automatic acknowledgement. Cursor beyond maximum global sequence rejected. This stage has no database-generation token, so do not reuse cursors across reconstructed databases.
+
+War state success: ok, schema_version, contract_status, clan_tag, coverage, current_war_confirmed=false, notification_decision_eligible=false, upstream_health=unknown, freshness=unknown, archive_observation (existing projected row, including player remaining opportunities where available). This is the latest archived observation, NOT proof of current war. Nested competitive bounds are as-of evidence, not live decisions. Conflicting latest/final observations rejected. Archive-only partial coverage; latest notInWar/collector health not integrated. Preparation values may be null. No actual event time inferred.
+
+Errors: ok=false, schema_version=1, contract_status=stage, error (INVALID_REQUEST, UNSUPPORTED_VERSION, UNAUTHORIZED, CURSOR_INVALID, NOT_FOUND, CONFLICTING_EVIDENCE, RESOURCE_LIMIT, QUERY_UNAVAILABLE). No internal exception text exposed. Transport failures must be treated as unavailable. An empty event page is not proof of complete historical coverage. No new schedule events, automatic corrections or final confirmation revisions in this stage.
+
+Run python3 -B -m unittest -q then python3 -B gateway_stage.py --stage-db /root/competitive-live-stage.DPCAr4/competitive-events-v1.0-live-stage/stage-live.db. This executes eight socketpair requests against existing stage data without rebuilding the index or changing the database. The original live stage code is retained unchanged except for new files. No production deployment authorized by this package.

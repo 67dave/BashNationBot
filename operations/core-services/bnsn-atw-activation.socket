@@ -1,0 +1,13 @@
+[Unit]
+Description=BNSN ATW restricted activation socket
+[Socket]
+ListenStream=/run/bnsn-atw-activation.sock
+SocketUser=bashbot
+SocketGroup=bnsn-online-admin
+SocketMode=0660
+Accept=yes
+MaxConnections=2
+Backlog=4
+RemoveOnStop=yes
+[Install]
+WantedBy=sockets.target

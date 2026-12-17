@@ -1,0 +1,20 @@
+[Unit]
+Description=BNSN ATW activation request
+[Service]
+Type=exec
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bnsn-atw-activation
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-atw-activation/atw_activation_entry.py
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=45
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/bash-nation-bot/data/world_collection
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+MemoryMax=128M

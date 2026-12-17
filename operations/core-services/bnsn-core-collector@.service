@@ -1,0 +1,20 @@
+[Unit]
+Description=BNSN independent Core %i collector
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/bnsn-core-collectors.external
+
+[Service]
+Type=oneshot
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bash-nation-bot
+ExecStart=/opt/bash-nation-bot/.venv/bin/python -B /opt/bnsn-core-collectors/collector.py %i
+StateDirectory=bnsn-core-collectors
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=25min
+MemoryMax=256M
+MemoryAccounting=true

@@ -1,0 +1,13 @@
+[Unit]
+Description=BNSN Around the World restricted RC2 read-only gateway (candidate)
+[Socket]
+ListenStream=/run/bnsn-atw-rc2.sock
+SocketUser=bashbot
+SocketGroup=bnsn-online-admin
+SocketMode=0660
+Accept=yes
+MaxConnections=4
+Backlog=8
+RemoveOnStop=yes
+[Install]
+WantedBy=sockets.target

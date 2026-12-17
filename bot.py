@@ -319,6 +319,9 @@ async def player_tracker():
 
 @bot.listen("on_ready")
 async def start_tracking():
+    if os.path.lexists("/etc/bnsn-core-collectors.external"):
+        logging.info("Core owns home-clan collection; Discord collectors disabled")
+        return
     if not war_tracker.is_running():
         war_tracker.start()
     if not player_tracker.is_running():
