@@ -275,7 +275,9 @@ def collect(db):
     consecutive_errors = 0
     stop = False
 
-    for index, tag in enumerate(TAGS):
+    # Preserve original shard assignments; append new registry tags.
+    ordered = TAGS + sorted(enabled.difference(TAGS))
+    for index, tag in enumerate(ordered):
 
         if tag not in enabled:
             continue

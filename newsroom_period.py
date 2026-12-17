@@ -560,6 +560,14 @@ def main():
         print("Observation-based reporting.")
         print("No automatic editorial selections.")
 
+        try:
+            import subprocess, sys
+            result = subprocess.run([sys.executable, "/opt/bnsn-player-war/regular_report.py", "--since", start.isoformat(), "--until", NOW.isoformat()], timeout=40, check=False)
+            if result.returncode:
+                print("WARNING: Detailed regular war intelligence unavailable.")
+        except (OSError, subprocess.TimeoutExpired):
+            print("WARNING: Detailed regular war intelligence unavailable.")
+
         for tag, name, path in radar.CLANS:
             war_updates(tag, name, path, start)
 

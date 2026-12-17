@@ -251,6 +251,8 @@ section "WEBSITE REPLAY SUBMISSIONS" website_replay_intelligence.py
 
 section "REGULAR WAR INTELLIGENCE" regular_war_intelligence.py
 
+section "DETAILED REGULAR WAR INTELLIGENCE" /opt/bnsn-player-war/regular_report.py
+
 section "AROUND THE FAMILY" family_intelligence.py --report
 
 section "AROUND THE LEAGUE" around_the_league.py
