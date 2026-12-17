@@ -1,0 +1,14 @@
+[Unit]
+Description=BashNation automatic GitHub source preservation
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+Environment=HOME=/root
+UMask=0077
+ExecStart=/usr/local/bin/bash-nation-save --auto "Automatic daily source preservation"
+TimeoutStartSec=300
+StandardOutput=journal
+StandardError=journal

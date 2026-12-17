@@ -1,0 +1,647 @@
+#!/bin/bash
+# bash-nation-save v2 (December 17, 2026)
+#
+# Usage:
+#   bash-nation-save VERSION "Description"     interactive, tagged release
+#   bash-nation-save --auto "Description"      what the daily timer runs
+#   bash-nation-save --dry-run ["Description"] build and scan everything, then
+#                                              stop: nothing is copied into the
+#                                              repository, committed or pushed
+#
+# v2 changes versus the original:
+#   - --dry-run mode.
+#   - Standalone applications preserved from explicit allowlists under apps/.
+#   - The newer applications are only preserved when GitHub reports the
+#     repository is private, or when the owner creates the file
+#     /root/bash-nation-github/ALLOW_PUBLIC_APPS (an explicit decision).
+#   - This script and its systemd units are preserved (sanitized) under
+#     operations/, with a restore checklist in operations/PRESERVATION-COVERAGE.md.
+#   - Findings now include a line number (never the matched value).
+#   - A stopped bash-nation-bot no longer turns a successful push into a
+#     failed unit.
+# Every original security control is unchanged: .env value scan, pattern scan,
+# both gitleaks scans, clean-tree and fast-forward checks, push verification.
+set -euo pipefail
+umask 077
+
+exec 9>/run/lock/bash-nation-github.lock
+flock -n 9 || {
+    echo "STOP: Another checkpoint is running."
+    exit 1
+}
+
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="ssh -i /root/.ssh/bashnation_github -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+
+
+PROD=/opt/bash-nation-bot
+REPO=/root/bash-nation-github/source
+PYTHON="$PROD/.venv/bin/python"
+
+DRY=0
+if [ "${1:-}" = "--dry-run" ]; then
+    DRY=1
+    set -- --auto "${2:-Dry run, nothing is committed or pushed}"
+fi
+
+VERSION="${1:-}"
+MESSAGE="${2:-}"
+
+if [ -z "$VERSION" ] || [ -z "$MESSAGE" ]; then
+    echo 'Usage: bash-nation-save VERSION "Description"'
+    exit 1
+fi
+
+AUTO=0
+
+if [ "$VERSION" = "--auto" ]; then
+    AUTO=1
+    VERSION="auto-$(date -u +%Y%m%d-%H%M%S)"
+fi
+
+cd "$REPO"
+
+test "$(git branch --show-current)" = main
+
+if [ -n "$(git status --porcelain)" ]; then
+    echo "STOP: Repository contains uncommitted changes."
+    exit 1
+fi
+
+git check-ref-format "refs/tags/$VERSION"
+
+git fetch origin main --tags
+
+if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+    echo "STOP: Local and remote repositories differ."
+    exit 1
+fi
+
+if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+    echo "STOP: Version already exists."
+    exit 1
+fi
+
+echo "===== REPOSITORY VISIBILITY ====="
+
+# The standalone applications are only preserved when GitHub says the
+# repository is private (an unauthenticated lookup returns 404), or when the
+# owner has deliberately created the override file below. Anything unclear
+# means "skip the applications"; Core, docs and operations still run.
+PRESERVE_APPS=0
+ORIGIN_URL="$(git remote get-url origin)"
+GH_PATH=""
+case "$ORIGIN_URL" in
+    git@github.com:*)     GH_PATH="${ORIGIN_URL#git@github.com:}" ;;
+    https://github.com/*) GH_PATH="${ORIGIN_URL#https://github.com/}" ;;
+esac
+GH_PATH="${GH_PATH%.git}"
+
+if [ -f /root/bash-nation-github/ALLOW_PUBLIC_APPS ]; then
+    PRESERVE_APPS=1
+    APPS_NOTE="owner override file present"
+elif [ -n "$GH_PATH" ]; then
+    CODE="$(curl -s -m 15 -o /dev/null -w '%{http_code}' \
+        "https://api.github.com/repos/$GH_PATH" || true)"
+    if [ "$CODE" = "404" ]; then
+        PRESERVE_APPS=1
+        APPS_NOTE="repository is private"
+    else
+        APPS_NOTE="repository is public or its visibility could not be confirmed (HTTP ${CODE:-none})"
+    fi
+else
+    APPS_NOTE="origin is not a recognised GitHub URL"
+fi
+
+if [ "$PRESERVE_APPS" -eq 1 ]; then
+    echo "Standalone applications: INCLUDED ($APPS_NOTE)"
+else
+    echo "Standalone applications: SKIPPED ($APPS_NOTE)"
+    echo "  To include them: make the repository private, or create"
+    echo "  /root/bash-nation-github/ALLOW_PUBLIC_APPS to accept publishing them."
+fi
+
+echo "===== PREPARING SOURCE ====="
+
+STAGING=$(mktemp -d)
+trap 'rm -rf "$STAGING"' EXIT
+export STAGING PROD PRESERVE_APPS APPS_NOTE
+
+"$PYTHON" - <<'PY'
+from pathlib import Path
+from dotenv import dotenv_values
+import os
+import re
+
+prod = Path(os.environ["PROD"])
+stage = Path(os.environ["STAGING"])
+
+settings = dotenv_values(prod / ".env")
+
+secrets = {
+    k: v for k, v in settings.items()
+    if v and len(v) >= 6
+    and any(word in k.upper() for word in (
+        "TOKEN", "KEY", "SECRET",
+        "PASSWORD", "GUILD", "CHANNEL", "CLAN_TAG"
+    ))
+}
+
+patterns = [
+    r"sk-[A-Za-z0-9_-]{20,}",
+    r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
+    r"[A-Za-z0-9_-]{20,30}\.[A-Za-z0-9_-]{6,10}\.[A-Za-z0-9_-]{20,}",
+    r"(?:gh[pousr]_|github_pat_)[A-Za-z0-9_]{20,}",
+    r"BEGIN [A-Z ]*PRIVATE KEY",
+    r"(?<!\d)\d{17,20}(?!\d)",
+    r"#YOURCLANTAG",
+    r"138\.68\.250\.137"
+]
+
+findings = []
+count = 0
+
+for path in sorted(prod.glob("*.py")):
+
+    if not re.fullmatch(
+        r"[a-zA-Z_][a-zA-Z0-9_]*\.py", path.name
+    ):
+        continue
+
+    if any(word in path.name.lower() for word in (
+        "backup", "before", "preupgrade", "secret",
+        "credential", "config_local"
+    )):
+        continue
+
+    if path.is_symlink():
+        continue
+
+    source = path.read_text()
+
+    source = source.replace(
+        "#YOURCLANTAG", "#YOURCLANTAG"
+    )
+
+    if path.name == "automatic_ai.py":
+        source = source.replace(
+            "0", "0"
+        )
+        source = source.replace(
+            "0", "0"
+        )
+
+    compile(source, path.name, "exec")
+
+    for key, value in secrets.items():
+        if value in source:
+            findings.append((path.name, key))
+
+    for pattern in patterns:
+        if re.search(pattern, source):
+            findings.append(
+                (path.name, "Sensitive pattern")
+            )
+
+    (stage / path.name).write_text(source)
+    count += 1
+
+
+# LIVING DOCUMENTATION PRESERVATION
+
+documentation_files = ['README.md', 'CURRENT_STATUS.md', 'ARCHITECTURE.md', 'ROADMAP.md', 'BACKLOG.md', 'CHANGELOG.md', 'DATA_DICTIONARY.md', 'OPERATIONS.md', 'DISASTER_RECOVERY.md', 'SECURITY.md', 'TESTING.md', 'INTEGRATION_API.md', 'DECISIONS.md', 'DEVELOPER_HANDOFF.md', 'DOCUMENTATION_POLICY.md']
+if (prod / "docs").is_symlink():
+    raise SystemExit("STOP: Unsafe documentation directory.")
+for name in documentation_files:
+    source_path = prod / "docs" / name
+    relative = "docs/" + name
+    if not source_path.is_file() or source_path.is_symlink():
+        raise SystemExit("STOP: Missing or unsafe documentation: " + relative)
+    content = source_path.read_text()
+    for key, value in secrets.items():
+        if value in content:
+            findings.append((relative, key))
+    for pattern in patterns:
+        if re.search(pattern, content):
+            findings.append((relative, "Sensitive pattern"))
+    destination = stage / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content)
+    print("Prepared documentation:", relative)
+
+# EXPANDED OPERATIONAL PRESERVATION
+
+operations = stage / "operations"
+operations.mkdir(exist_ok=True)
+
+utilities = [
+    Path("/usr/local/bin/bnsn-export"),
+    Path("/usr/local/bin/bash-nation-backup"),
+]
+
+utilities.extend(
+    sorted(Path("/etc/cron.d").glob("bash-nation*"))
+)
+
+for item in utilities:
+    if not item.is_file() or item.is_symlink():
+        continue
+
+    content = item.read_text()
+
+    content = content.replace(
+        "#YOURCLANTAG", "#YOURCLANTAG"
+    )
+
+    for key, value in secrets.items():
+        if value in content:
+            findings.append((item.name, key))
+
+    for pattern in patterns:
+        if re.search(pattern, content):
+            findings.append(
+                (item.name, "Sensitive pattern")
+            )
+
+    prefix = (
+        "cron-" if item.parent == Path("/etc/cron.d")
+        else ""
+    )
+
+    destination = operations / (prefix + item.name)
+    destination.write_text(content)
+
+    print("Prepared operational file:", destination.name)
+
+# Explicit Replay Center source allowlist.
+replay_root = Path("/opt/bnsn-replay-center")
+
+replay_files = [
+    "app.py",
+    "requirements.txt",
+    "README.md",
+    "static/style.css",
+    "static/upload.js",
+    "templates/admin.html",
+    "templates/base.html",
+    "templates/index.html",
+    "templates/login.html",
+    "deploy/bnsn-replay-center.service",
+    "deploy/nginx-replay-center.conf",
+]
+
+extra = [
+    (replay_root / name, "replay-center/" + name)
+    for name in replay_files
+]
+
+extra.extend([
+    (
+        Path("/opt/bnsn-replay-export/export.py"),
+        "replay-export/export.py"
+    ),
+    (
+        Path("/etc/systemd/system/bnsn-replay-export.service"),
+        "replay-export/deploy/bnsn-replay-export.service"
+    ),
+    (
+        Path("/etc/systemd/system/bnsn-replay-export.timer"),
+        "replay-export/deploy/bnsn-replay-export.timer"
+    ),
+    (
+        Path("/etc/systemd/system/bnsn-replay-export.service.d/sqlite.conf"),
+        "replay-export/deploy/sqlite.conf"
+    ),
+])
+
+for source_path, relative in extra:
+    if not source_path.is_file() or source_path.is_symlink():
+        raise SystemExit("STOP: Missing or unsafe source: " + relative)
+
+    content = source_path.read_text()
+    content = content.replace("#YOURCLANTAG", "#YOURCLANTAG")
+
+    if source_path.suffix == ".py":
+        compile(content, relative, "exec")
+
+    for key, value in secrets.items():
+        if value in content:
+            findings.append((relative, key))
+
+    for pattern in patterns:
+        if re.search(pattern, content):
+            findings.append((relative, "Sensitive pattern"))
+
+    destination = stage / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content)
+    print("Prepared:", relative)
+
+# STANDALONE APPLICATION PRESERVATION (v2, explicit allowlists)
+#
+# Only files with an allowed extension are copied, only from the listed
+# application directories, and every file passes the same checks as above:
+# .env value scan, sensitive-pattern scan and (for .py) a syntax check.
+# To preserve another application, add one line to APPS.
+
+secret_words = (
+    "TOKEN", "KEY", "SECRET",
+    "PASSWORD", "GUILD", "CHANNEL", "CLAN_TAG"
+)
+
+preserve_apps = os.environ.get("PRESERVE_APPS") == "1"
+apps_note = os.environ.get("APPS_NOTE", "")
+
+APPS = [
+    ("apps/player-war", Path("/opt/bnsn-player-war")),
+    ("apps/archive-bridge", Path("/opt/bnsn-archive-bridge")),
+    ("apps/atw-gateway", Path("/opt/bnsn-atw-gateway")),
+    ("apps/atw-activation", Path("/opt/bnsn-atw-activation")),
+]
+APP_SUFFIXES = {".py", ".md", ".service", ".timer", ".conf", ".sh"}
+APP_SKIP_DIRS = {
+    ".git", ".venv", "venv", "__pycache__", "node_modules", "data",
+    "backups", "releases", "dist", "build", ".pytest_cache", ".mypy_cache",
+}
+APP_SKIP_WORDS = (
+    "backup", "before", "preupgrade", "secret",
+    "credential", "config_local",
+)
+APP_MAX_BYTES = 512 * 1024
+TAG_LIKE = re.compile(r"#[0289PYLQGRJCUV]{6,10}\b")
+
+
+def scan(relative, content, extra_secrets=None):
+    # Findings never include the matched value, only where to look.
+    for key, value in {**secrets, **(extra_secrets or {})}.items():
+        if value in content:
+            findings.append((relative, key))
+    for pattern in patterns:
+        match = re.search(pattern, content)
+        if match:
+            line = content.count("\n", 0, match.start()) + 1
+            findings.append(
+                (relative, "Sensitive pattern", "line " + str(line))
+            )
+
+
+def write_stage(relative, content):
+    destination = stage / relative
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(content)
+
+
+coverage = []
+
+if preserve_apps:
+    for repo_dir, root in APPS:
+        if root.is_symlink() or not root.is_dir():
+            raise SystemExit(
+                "STOP: Missing or unsafe application directory: "
+                + str(root)
+            )
+
+        local_secrets = {}
+        for envfile in sorted(root.glob(".env*")):
+            if envfile.is_file() and not envfile.is_symlink():
+                for key, value in dotenv_values(envfile).items():
+                    if value and len(value) >= 6 and any(
+                        word in key.upper() for word in secret_words
+                    ):
+                        local_secrets[key] = value
+
+        included = 0
+        oversized = []
+
+        for current, dirs, files in os.walk(root, followlinks=False):
+            dirs[:] = sorted(
+                d for d in dirs
+                if d not in APP_SKIP_DIRS
+                and not (Path(current) / d).is_symlink()
+            )
+            for name in sorted(files):
+                path = Path(current) / name
+                inside = path.relative_to(root).as_posix()
+
+                if path.is_symlink() or path.suffix not in APP_SUFFIXES:
+                    continue
+                if any(w in name.lower() for w in APP_SKIP_WORDS):
+                    continue
+                if path.stat().st_size > APP_MAX_BYTES:
+                    oversized.append(inside)
+                    continue
+
+                relative = repo_dir + "/" + inside
+
+                try:
+                    content = path.read_text()
+                except UnicodeDecodeError:
+                    findings.append((relative, "Not readable as text"))
+                    continue
+
+                content = content.replace("#YOURCLANTAG", "#YOURCLANTAG")
+
+                if path.suffix == ".py":
+                    compile(content, relative, "exec")
+
+                scan(relative, content, local_secrets)
+
+                if TAG_LIKE.search(content):
+                    print("WARN: clan-tag-like text, review before publishing:", relative)
+
+                write_stage(relative, content)
+                included += 1
+
+        for inside in oversized:
+            print("WARN: skipped, over size limit:", repo_dir + "/" + inside)
+
+        print("Prepared application:", repo_dir, "files:", included)
+        coverage.append((repo_dir, str(root), included))
+
+# Preserve this process itself (sanitized) so a rebuilt server can restore it.
+self_items = [
+    (Path("/usr/local/bin/bash-nation-save"), "operations/bash-nation-save"),
+    (
+        Path("/etc/systemd/system/bash-nation-github.service"),
+        "operations/bash-nation-github.service",
+    ),
+    (
+        Path("/etc/systemd/system/bash-nation-github.timer"),
+        "operations/bash-nation-github.timer",
+    ),
+]
+
+for source_path, relative in self_items:
+    if not source_path.is_file() or source_path.is_symlink():
+        print("WARN: not found, not preserved:", source_path)
+        continue
+    content = source_path.read_text()
+    content = content.replace("#YOURCLANTAG", "#YOURCLANTAG")
+    content = re.sub(r"(?<!\d)\d{17,20}(?!\d)", "0", content)
+    scan(relative, content)
+    write_stage(relative, content)
+    print("Prepared operational file:", relative)
+
+# Coverage record. No timestamps: it only changes when coverage changes.
+lines = [
+    "# Preservation coverage",
+    "",
+    "Written by bash-nation-save v2 on every run. It carries no timestamps,",
+    "so it changes only when what is preserved changes.",
+    "",
+    "## Core and Discord",
+    "",
+    "- " + str(count) + " Python modules from the production Core directory",
+    "- docs/, operations/, replay-center/, replay-export/",
+    "",
+    "## Standalone applications",
+    "",
+]
+if preserve_apps:
+    for repo_dir, source, included in coverage:
+        lines.append(
+            "- " + repo_dir + ": " + str(included) + " files (from " + source + ")"
+        )
+else:
+    lines.append("- Skipped on the last run: " + apps_note)
+lines += [
+    "",
+    "## Never preserved here",
+    "",
+    "Credentials, .env files, databases, backups, logs, release ZIPs,",
+    "private source tarballs, media, anything over 512 KiB.",
+    "",
+    "## Restore checklist for a rebuilt server",
+    "",
+    "1. apt-get install gitleaks (Ubuntu 24.04 package works; the script needs",
+    "   `gitleaks detect --source --no-git --redact`).",
+    "2. Restore operations/bash-nation-save to /usr/local/bin (mode 700) and the",
+    "   .service and .timer files to /etc/systemd/system. The preserved script is",
+    "   sanitized: re-enter the identifiers it replaces before relying on it.",
+    "3. Install the GitHub deploy key (never stored in the repository) and check",
+    "   it with `git ls-remote origin`.",
+    "4. systemctl daemon-reload; systemctl enable --now bash-nation-github.timer",
+    "5. bash-nation-save --dry-run, then start the service once and confirm the",
+    "   remote HEAD matches the local HEAD.",
+    "",
+]
+coverage_text = "\n".join(lines)
+scan("operations/PRESERVATION-COVERAGE.md", coverage_text)
+write_stage("operations/PRESERVATION-COVERAGE.md", coverage_text)
+
+print("Python modules prepared:", count)
+print("Security findings:", len(findings))
+
+for finding in findings:
+    print("REVIEW:", *finding)
+
+if findings:
+    raise SystemExit("STOP: Security review required.")
+
+print("PASS: Source scan and syntax validation.")
+PY
+
+"$PYTHON" -m pip freeze > "$STAGING/requirements.txt"
+
+if grep -qEv '^[A-Za-z0-9_.-]+==[A-Za-z0-9_.+!-]+$' \
+    "$STAGING/requirements.txt"; then
+    echo "STOP: Dependency list requires manual review."
+    exit 1
+fi
+
+echo "===== ADDITIONAL SECURITY SCAN ====="
+
+gitleaks detect --source "$STAGING" --no-git --redact
+
+echo "PASS: Gitleaks staging scan."
+
+echo "===== PROPOSED SOURCE CHANGES ====="
+
+while IFS= read -r -d '' file; do
+    name="${file#$STAGING/}"
+
+    if [ ! -f "$REPO/$name" ]; then
+        echo "NEW: $name"
+    elif ! cmp -s "$file" "$REPO/$name"; then
+        echo "UPDATED: $name"
+    fi
+done < <(find "$STAGING" -type f -print0 | sort -z)
+
+echo
+echo "Version: $VERSION"
+echo "Description: $MESSAGE"
+echo
+
+if [ "$DRY" -eq 1 ]; then
+    echo "DRY RUN COMPLETE: nothing was copied into the repository,"
+    echo "committed or pushed."
+    exit 0
+fi
+
+answer=yes
+if [ "$AUTO" -eq 0 ]; then
+    read -r -p "Prepare these files for GitHub? (yes/no): " answer
+fi
+
+if [ "$answer" != "yes" ]; then
+    echo "Cancelled. Repository unchanged."
+    exit 0
+fi
+
+while IFS= read -r -d '' file; do
+    name="${file#$STAGING/}"
+    mkdir -p "$(dirname "$REPO/$name")"
+    cp "$file" "$REPO/$name"
+    git add -- "$name"
+done < <(find "$STAGING" -type f -print0 | sort -z)
+
+echo "===== STAGED CHANGES ====="
+
+git diff --cached --stat
+
+if git diff --cached --quiet; then
+    echo "No source changes to preserve."
+    exit 0
+fi
+
+git diff --cached --check
+
+gitleaks detect --source "$REPO" --no-git --redact
+
+answer=yes
+if [ "$AUTO" -eq 0 ]; then
+    read -r -p "Commit and upload to GitHub? (yes/no): " answer
+fi
+
+if [ "$answer" != "yes" ]; then
+    echo "Upload cancelled. Changes remain staged for review."
+    exit 0
+fi
+
+git commit -m "$VERSION - $MESSAGE"
+
+if [ "$AUTO" -eq 1 ]; then
+    git push origin main
+else
+    git tag -a "$VERSION" -m "$MESSAGE"
+    git push --atomic origin main "refs/tags/$VERSION"
+fi
+
+echo "===== VERIFYING GITHUB ====="
+
+LOCAL=$(git rev-parse HEAD)
+REMOTE=$(git ls-remote origin refs/heads/main | cut -f1)
+
+if [ "$LOCAL" != "$REMOTE" ]; then
+    echo "STOP: Remote commit verification failed."
+    exit 1
+fi
+
+echo "PASS: Local and remote commits match."
+echo "Saved version: $VERSION"
+echo "Commit: $LOCAL"
+
+systemctl is-active bash-nation-bot \
+    || echo "NOTE: bash-nation-bot is not active (the preservation itself succeeded)."
+
+echo "===== GITHUB PRESERVATION COMPLETE ====="
