@@ -13,9 +13,10 @@ import cwl_race_intelligence as race
 import cwl_qualification_paths as paths
 import cwl_finalized_standings as finalized
 import cwl_qualification_events as events
+from cwl_season_outcome import extend_payload
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.19K-E1"
+VERSION = "0.19K-E2"
 SCHEMA_VERSION = 1
 
 
@@ -220,7 +221,7 @@ def collect(season=None):
 
     ledger = event_history(season)
 
-    return {
+    return extend_payload({
         "schema_version": SCHEMA_VERSION,
         "interface_version": VERSION,
         "visibility": "PRIVATE_BACKEND",
@@ -256,7 +257,7 @@ def collect(season=None):
         },
         "clans": clans,
         "qualification_ledger": ledger
-    }
+    })
 
 
 if __name__ == "__main__":
