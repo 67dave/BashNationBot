@@ -1,0 +1,28 @@
+[Unit]
+Description=BashNation Core private competitive ledger refresh
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+StateDirectory=bnsn-competitive-ledger
+StateDirectoryMode=0700
+WorkingDirectory=/opt/bnsn-competitive-ledger
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-competitive-ledger/persistent.py refresh
+TimeoutStartSec=120s
+MemoryMax=384M
+CPUQuota=100%
+TasksMax=8
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+UMask=0077

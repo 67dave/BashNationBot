@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh Core competitive ledger from existing archives
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=15s
+Unit=bnsn-competitive-ledger.service
+
+[Install]
+WantedBy=timers.target
