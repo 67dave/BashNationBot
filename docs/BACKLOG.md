@@ -1,5 +1,12 @@
 # Prioritized backlog
 
+## Core milestone — December 18, 2026 — EVENT-001 / GIT-002
+
+- GIT-002 v2.2 preservation: production accepted after staging-copy whitespace normalization, local and remote Git HEAD matched at f89fcf768f0dcff299bfc727c0d9f7f6cbdb8054, clean tracked tree, 23 new approved release-source files and 15 Core service definitions. Both Gitleaks scans clean. Repair backup and original v2.1 rollback retained in the private v2.2 extraction; original ZIP unchanged. Preserve offsite encrypted checkpoint and verify recovery; no claim of full infrastructure backup acceptance.
+- EVENT-001 v1.1 perfect-war ledger: isolated production-host staging accepted, 79 tests passed, 122 revisions from 13 regular-war and 26 finalized December CWL perspectives, no conflicts/review or orphan evidence, first build 3.645 s, incremental refresh 0.608 s and zero new revisions, SQLite 6,066,176 bytes mode 0600. Six own perfect-score completion events (two home), seven opponent perfect-score events, four scoped double-perfect events. No archived December CWL perfection detected in selected perspectives. Completion attack records net scoreboard stars, not raw attack stars; final attack is a separate event. Exact attack times not inferred from war end time. Coverage is partial, one family selection truncated. Recovery integrity and stale-generation cursor rejection passed. Private staging only; no automated notifications or consumer access.
+- EVENT-002A next: v1.2 private persistent shadow candidate, 89 local tests passed. Requires server staging evidence review, Infrastructure approval and operator authorization before installing bounded scheduled writer. Never enable consumer delivery from this shadow. Long-term archive cap/rollover, raw evidence retention, combined-load and complete recovery tests remain.
+- P1 remain: Discord controlled read-only consumer smoke (no cutover), archive intake authorization/design, January CWL live and finalized coverage, regular-war and family intelligence. Existing independent collectors and legacy bot are not replaced by this candidate.
+
 ## December 18, 2026 — Discord pilot acceptance and P1 backlog additions
 
 This dated update supersedes earlier status statements. Evidence is operator-returned production output, not a new remote inspection.
