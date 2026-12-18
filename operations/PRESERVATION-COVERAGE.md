@@ -10,7 +10,7 @@ so it changes only when what is preserved changes.
 
 ## Standalone applications
 
-- apps/player-war: 10 files (from /opt/bnsn-player-war)
+- apps/player-war: 11 files (from /opt/bnsn-player-war)
 - apps/archive-bridge: 9 files (from /opt/bnsn-archive-bridge)
 - apps/atw-gateway: 8 files (from /opt/bnsn-atw-gateway)
 - apps/atw-activation: 10 files (from /opt/bnsn-atw-activation)
