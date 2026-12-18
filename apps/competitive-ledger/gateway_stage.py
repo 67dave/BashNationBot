@@ -1,5 +1,5 @@
 """Isolated read-only consumer contract. Never authorizes live notifications."""
-import json, os, socket, sqlite3, struct, time
+import json, os, re, socket, sqlite3, struct, time
 from pathlib import Path
 from contextlib import closing
 from ledger import page, encode
@@ -28,11 +28,13 @@ def query(path,request,allowed,current_directory=None):
     keys={'schema_version','operation','clan_tag'}
     if op in ('competitive_events','ledger_events'): keys|={'after','limit'}
     if op=='ledger_events':keys.add('generation')
-    elif op in ('competitive_events','war_state','current_war','indexed_current_war'): pass
+    elif op=='cwl_season_status':keys.add('season')
+    elif op in ('competitive_events','war_state','current_war','indexed_current_war','regular_coverage'): pass
     else: raise Fault('INVALID_REQUEST')
     if set(request)-keys: raise Fault('INVALID_REQUEST')
     after=request.get('after',0); limit=request.get('limit',50)
     if type(after) is not int or not 0<=after<=2**63-1 or type(limit) is not int or not 1<=limit<=100: raise Fault('INVALID_REQUEST')
+    if op=='cwl_season_status' and (not isinstance(request.get('season'),str) or not re.fullmatch(r'\d{4}-(0[1-9]|1[0-2])',request['season'])):raise Fault('INVALID_REQUEST')
     if op=='current_war':
         if current_directory is None: raise Fault('QUERY_UNAVAILABLE')
         from current_stage import current
@@ -40,6 +42,14 @@ def query(path,request,allowed,current_directory=None):
     deadline=time.monotonic()+5
     with closing(sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
         db.execute('PRAGMA query_only=ON'); db.set_progress_handler(lambda:int(time.monotonic()>deadline),1000); db.execute('BEGIN')
+        if op in ('cwl_season_status','regular_coverage'):
+            from durable import generation
+            row=db.execute('SELECT payload FROM stage_reports WHERE operation=? AND clan_tag=? AND season=?',(op,clan,request.get('season',''))).fetchone()
+            if not row:raise Fault('NOT_FOUND')
+            result=json.loads(row[0])
+            if result.get('clan_tag')!=clan or result.get('notification_decision_eligible') is not False:raise Fault('QUERY_UNAVAILABLE')
+            result['generation']=generation(db)
+            return result
         if op=='ledger_events':
             from durable import ledger_page
             token=request.get('generation')
@@ -70,7 +80,7 @@ def query(path,request,allowed,current_directory=None):
         result['ok']=True;result['coverage']='ARCHIVED_ONLY_PARTIAL';result['notification_decision_eligible']=False
         return result
 
-def handle(conn,path,permissions,current_directory=None):
+def handle(conn,path,permissions,current_directory=None,operations=None):
     conn.settimeout(2)
     try:
         _,uid,_=struct.unpack('3i',conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize('3i')))
@@ -86,6 +96,7 @@ def handle(conn,path,permissions,current_directory=None):
         line,tail=buf.split(b'\n',1)
         if tail: raise Fault('INVALID_REQUEST')
         request=json.loads(line.decode('utf-8'),object_pairs_hook=unique,parse_constant=invalid_constant)
+        if operations is not None and (not isinstance(request,dict) or not isinstance(request.get('operation'),str) or request['operation'] not in operations):raise Fault('INVALID_REQUEST')
         result=query(path,request,permissions[uid],current_directory)
     except Fault as e: result=error(str(e))
     except (ValueError,UnicodeError,TimeoutError,RecursionError): result=error('INVALID_REQUEST')

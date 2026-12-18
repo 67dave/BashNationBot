@@ -1,0 +1,2 @@
+# Accepted December 18 v1.3 upgrade wrapper sources
+Sanitized development source from checksum-pinned original upgrade ZIP. Includes installer, test, rollback, periodic validation and README; excludes private runtime SQLite, receipts, rollback files, source hash manifests and original ZIP from Git. Original complete ZIP appears in root-private continuity checkpoint. Existing v1.3 RC1 source and live module preservation are separate, unchanged.

@@ -90,7 +90,7 @@ def seasons(now=None):
     a=now.date().replace(day=1)
     return [(a-timedelta(days=1)).strftime('%Y-%m'),a.strftime('%Y-%m')]
 
-def refresh(path,source_db,archive,seasons_to_scan=None):
+def refresh(path,source_db,archive,seasons_to_scan=None,*,include_live_cwl=False,per_clan_limit=250,include_reports=False):
     check_path(path);tmp=temp_path(path)
     try:
         with closing(ro(path)) as old,closing(sqlite3.connect(tmp,timeout=3)) as db:
@@ -98,17 +98,22 @@ def refresh(path,source_db,archive,seasons_to_scan=None):
             require(meta(db,'shadow_format')=='2','wrong DB format')
             last=int(meta(db,'last_evidence_rowid'));require(0<=last<=last_row(db),'evidence watermark invalid')
             previous=db.execute('SELECT coalesce(max(sequence),0) FROM revisions').fetchone()[0]
-            r=run(db,source_db,archive,persistent=True)
-            cw=[ingest(db,source_db,s) for s in (seasons_to_scan or seasons())]
+            r=run(db,source_db,archive,persistent=True,per_clan_limit=per_clan_limit)
+            window=seasons_to_scan or seasons()
+            cw=[ingest(db,source_db,s,include_live=include_live_cwl) for s in window]
             new=last_row(db)
             dirty=[x for x, in db.execute('SELECT DISTINCT war_id FROM evidence WHERE rowid>? LIMIT ?',(last,MAX_DIRTY+1))]
             require(len(dirty)<=MAX_DIRTY,'dirty war batch limit')
             result=collect(db,dirty)
+            if include_reports:
+                from coverage_stage import write_reports
+                reports=write_reports(db,source_db,archive,window,per_clan_limit)
+                require(len(reports)==(len(window)+1)*4,'report scope count')
             check_integrity(db,previous)
             with db:
                 put(db,'last_evidence_rowid',new)
                 put(db,'last_success_at',datetime.now(timezone.utc).isoformat())
-            summary=dict(generation=generation(db),regular={k:v for k,v in r.items() if k!='wars'},cwl=cw,ledger=result,dirty_wars=len(dirty),new_evidence=new-last,delivery_enabled=False)
+            summary=dict(generation=generation(db),regular={k:v for k,v in r.items() if k!='wars'},cwl=cw,ledger=result,dirty_wars=len(dirty),new_evidence=new-last,delivery_enabled=False,report_count=len(reports) if include_reports else 0)
         publish(tmp,path)
         summary.update(database_bytes=path.stat().st_size,capacity_warning=path.stat().st_size>=MAX_DB*0.75)
         return summary
@@ -148,7 +153,7 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if a.action=='refresh':
             cleaned=cleanup_abandoned(directory)
-            summary=refresh(db,ROOT/'clan.db',ROOT/'regular_wars',[a.season] if a.season else None)
+            summary=refresh(db,ROOT/'clan.db',ROOT/'regular_wars',[a.season] if a.season else None,include_live_cwl=True,per_clan_limit=350,include_reports=True)
             summary['abandoned_work_files_removed']=cleaned
         else:summary=status(db)
         print(encode(summary))

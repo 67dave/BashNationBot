@@ -8,7 +8,7 @@ from ledger import initialize,append,page,encode,now
 from live_stage import event,candidates
 from current_stage import current
 MAX_EVIDENCE_BYTES=16*1024*1024
-FIELDS=('achievement_clan_tag','achievement_side','perfect_target','war_type','war_tag','season','round_number','event_type','war_id','clan_tag','opponent_tag','start_time','player_tag','player_name','defender_tag','attack_order','raw_stars','net_stars','score_before','score_after','result','schedule_revision','previous_end_time','new_end_time')
+FIELDS=('achievement_clan_tag','achievement_side','perfect_target','war_type','war_tag','season','round_number','event_type','war_id','clan_tag','opponent_tag','start_time','player_tag','player_name','defender_tag','attacker_th','defender_th','attack_order','raw_stars','net_stars','score_before','score_after','result','schedule_revision','previous_end_time','new_end_time')
 SCHEMA='''
 CREATE TABLE IF NOT EXISTS ledger_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS review_queue(event_id TEXT PRIMARY KEY,clan_tag TEXT NOT NULL,expected_revision INTEGER NOT NULL,reason TEXT NOT NULL,candidate TEXT,opened_at TEXT NOT NULL);
@@ -32,11 +32,20 @@ def chronology(rows):
     by={}
     for r in rows:
         t=r['observed_at']
-        if t in by and by[t]!=r:return [],'SIMULTANEOUS_CONFLICT'
-        by[t]=r
+        if t in by and by[t]!=r:
+            old=by[t];extra={'attack_facts','higher_th_triples'}
+            # A v1.3 CWL projection may add attack evidence to a byte-identical
+            # v1.2 projection, without replacing the original evidence record.
+            base=lambda x:{k:v for k,v in x.items() if k not in extra}
+            if old.get('war_type')!='CWL' or r.get('war_type')!='CWL' or base(old)!=base(r) or bool(extra&old.keys())==bool(extra&r.keys()):
+                return [],'SIMULTANEOUS_CONFLICT'
+            enriched=r if extra<=r.keys() else old if extra<=old.keys() else None
+            if enriched is None:return [],'SIMULTANEOUS_CONFLICT'
+            by[t]=enriched
+        else:by[t]=r
     rows=sorted(by.values(),key=lambda r:stamp(r['observed_at']))
     order={'preparation':0,'inWar':1,'warEnded':2}
-    finals=[];previous=None;last_score=None
+    finals=[];previous=None;last_score=None;last_attacks=None
     for r in rows:
         if r['status'] not in ('validated_live_observation','validated_final','observed_not_validated'):return [],'UNVALIDATED_EVIDENCE'
         if r['state']=='preparation':
@@ -48,6 +57,11 @@ def chronology(rows):
             s=r['score']
             if last_score and (s['target']!=last_score['target'] or s['own']<last_score['own'] or s['opponent']<last_score['opponent']):return [],'SCORE_REGRESSION'
             last_score=s
+        if 'attack_facts' in r:
+            attack_facts=r['attack_facts']
+            if last_attacks is not None and attack_facts[:len(last_attacks)]!=last_attacks:
+                return [],'ATTACK_EVIDENCE_REGRESSION'
+            last_attacks=attack_facts
         if r['state']=='warEnded':finals.append(r['final_signature'])
         previous=r
     if len(set(finals))>1:return [],'FINAL_SIGNATURE_CONFLICT'

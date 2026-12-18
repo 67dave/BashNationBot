@@ -23,6 +23,12 @@ def candidates(row):
         out.append(event(row,'opponent_perfect_score_reached',opponent))
         if row.get('opponent_completion_attack'):out.append(event(row,'opponent_perfect_war_completion_attack',dict(opponent,**row['opponent_completion_attack'])))
         if row['perfect_score_achieved']:out.append(event(row,'double_perfect_score_reached',dict(perfect_target=row['score']['target'],score_perspective_clan_tag=row['clan_tag'],score=row['score'])))
+    for hit in row.get('higher_th_triples',[]):
+        side='own' if hit['achievement_clan_tag']==row['clan_tag'] else 'opponent'
+        kind='higher_th_triple' if side=='own' else 'opponent_higher_th_triple'
+        e=event(row,kind,dict(hit,achievement_side=side,score_perspective_clan_tag=row['clan_tag']))
+        e['event_id']=hashlib.sha256(encode([row['war_id'],kind,hit['attack_order']]).encode()).hexdigest()
+        out.append(e)
     if row['state']=='warEnded':
         out.extend([event(row,'war_finalized'),event(row,'war_result',{'result':b['final_result']})])
         if row['perfect_score_achieved'] and row.get('last_attack'):out.append(event(row,'final_attack_in_perfect_war',dict(own,**row['last_attack'])))

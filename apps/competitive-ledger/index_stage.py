@@ -14,11 +14,11 @@ DDL='''CREATE TABLE IF NOT EXISTS observations(source TEXT PRIMARY KEY, fingerpr
 CREATE TABLE IF NOT EXISTS evidence(war_id TEXT NOT NULL, observed_at TEXT NOT NULL, digest TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(war_id, observed_at,digest));
 CREATE TABLE IF NOT EXISTS evidence_sources(war_id TEXT NOT NULL,observed_at TEXT NOT NULL,digest TEXT NOT NULL,source TEXT NOT NULL,raw_sha256 TEXT NOT NULL,projection_sha256 TEXT NOT NULL,PRIMARY KEY(war_id,observed_at,digest,source));'''
 def sha(b):return hashlib.sha256(b).hexdigest()
-def project(raw,clan,observed,*,war_type='REGULAR',war_tag=None,season=None,round_number=None):
+def project(raw,clan,observed,*,war_type='REGULAR',war_tag=None,season=None,round_number=None,allow_live_cwl=False):
     require(war_type in ('REGULAR','CWL'),'war type')
     allowance=2 if war_type=='REGULAR' else 1
     if raw.get('state')=='notInWar' or raw.get('attacksPerMember',1 if allowance==1 else None)!=allowance:return None
-    if war_type=='CWL':require(war_tag and season and type(round_number) is int and raw.get('state')=='warEnded','archived finalized CWL only')
+    if war_type=='CWL':require(war_tag and season and type(round_number) is int and (raw.get('state')=='warEnded' or allow_live_cwl),'archived finalized CWL only')
     obs,start,end=map(stamp,(observed,raw['startTime'],raw['endTime']))
     require(start<end and obs<=datetime.now(timezone.utc),'invalid times')
     sides=[raw['clan'],raw['opponent']]; require(clan in [s['tag'] for s in sides] and sides[0]['tag']!=sides[1]['tag'],'invalid clan')
@@ -28,10 +28,15 @@ def project(raw,clan,observed,*,war_type='REGULAR',war_tag=None,season=None,roun
     if war_type=='CWL':
         row.update(war_id=sha(encode(['CWL',clan,war_tag]).encode()),war_type='CWL',war_tag=war_tag,season=season,round_number=round_number)
     else:row['war_type']='REGULAR'
-    if state=='preparation':return row
+    if state=='preparation':
+        if war_type=='CWL':
+            require(obs<start and type(raw.get('teamSize')) is int and 1<=raw['teamSize']<=50,'invalid CWL preparation')
+            row['team_size']=raw['teamSize']
+        return row
     try:
         require(state!='warEnded' or end<=obs,'final before deadline')
         require(state!='inWar' or start<=obs,'live before start')
+        require(war_type!='CWL' or state!='inWar' or obs<end,'CWL live past deadline')
         # Shared reconstruction validates full attack roster, count, order and score.
         # Temporary state substitution only permits structural validation of live facts.
         a=reconstruct(dict(raw,state='warEnded'),clan,allowance=allowance)
@@ -42,13 +47,17 @@ def project(raw,clan,observed,*,war_type='REGULAR',war_tag=None,season=None,roun
         row['opponent_perfect_score_achieved']=opp['score']==target
         row['opponent_completion_attack']=achievement(a,opponent,target,score_index=1) if opp['score']==target else None
         row['team_size']=raw['teamSize']
+        if war_type=='CWL' and allow_live_cwl:
+            row['attack_facts']=[[r[k] for k in ('order','attacker_tag','defender_tag','stars','destruction','duration')] for r in a['timeline']]
+            row['higher_th_triples']=[dict(attack_evidence(r),attacker_th=r['attacker_th'],defender_th=r['defender_th'],achievement_clan_tag=r['attacker_clan']) for r in a['timeline'] if r['stars']==3 and type(r['attacker_th']) is int and type(r['defender_th']) is int and r['attacker_th']<r['defender_th']]
         if state=='warEnded' and opp['score']==target:row['opponent_last_attack']=attack_evidence([r for r in a['timeline'] if r['attacker_clan']==opponent][-1])
         if state=='warEnded' and own['score']==target:row['last_attack']=attack_evidence([r for r in a['timeline'] if r['attacker_clan']==clan][-1])
         if state=='warEnded':row['final_signature']=sha(encode([[r[k] for k in ('order','attacker_tag','defender_tag','stars','destruction','duration')] for r in a['timeline']]+[own['score'],opp['score'],own['destruction_percentage'],opp['destruction_percentage']]).encode())
     except (ValueError,KeyError,TypeError,AttributeError,OverflowError) as e:row.update(status='unverified',reason=str(e),perfect_score_achieved=None,remaining_attacks=None,players=None,score=None,competitive_bounds=None,completion_attack=None,last_attack=None,opponent_perfect_score_achieved=None,opponent_completion_attack=None,opponent_last_attack=None)
     return row
 
-def run(db,source_db,directory,*,persistent=False):
+def run(db,source_db,directory,*,persistent=False,per_clan_limit=250):
+    require(type(per_clan_limit) is int and 1<=per_clan_limit<=350 and (persistent or per_clan_limit==250),'regular selection limit')
     deadline=time.monotonic()+35; bytes_read=0; reused=0; processed=0; warnings=[]; seen=set()
     def check():
         if time.monotonic()>deadline:raise RuntimeError('deadline exceeded')
@@ -89,8 +98,8 @@ def run(db,source_db,directory,*,persistent=False):
             if not folder.is_dir():warnings.append('observation directory unavailable')
             for i,p in enumerate(folder.glob(key+'-*.json')):
                 check();require(i<10000,'inventory limit');paths.append(p)
-            if len(paths)>250:warnings.append(clan+' selection truncated')
-            for p in [Path(directory)/(key+'-latest.json')]+sorted(paths,reverse=True)[:250]:
+            if len(paths)>per_clan_limit:warnings.append(clan+' selection truncated')
+            for p in [Path(directory)/(key+'-latest.json')]+sorted(paths,reverse=True)[:per_clan_limit]:
                 check()
                 if not p.exists():continue
                 s=p.lstat()
