@@ -1,0 +1,15 @@
+[Unit]
+Description=BNSN Core private Discord historical player intelligence pilot
+
+[Socket]
+ListenStream=/run/bnsn-player-war-discord.sock
+SocketUser=bnsn-discord
+SocketGroup=bnsn-discord
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+Backlog=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

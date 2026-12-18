@@ -1,0 +1,182 @@
+{
+  "summary": {
+    "request": {
+      "schema_version": 1,
+      "operation": "summary"
+    },
+    "response": {
+      "schema_version": 1,
+      "ok": true,
+      "visibility": "PRIVATE_NEWSROOM",
+      "projection_generated_epoch": 1797600000,
+      "result": {
+        "historical_unreconciled_rows": 0,
+        "historical_reported_status_counts": {},
+        "schema1_revisions": 0,
+        "schema2_revisions": 1,
+        "episode_count": 1
+      }
+    }
+  },
+  "list_episodes": {
+    "request": {
+      "schema_version": 1,
+      "operation": "list_episodes",
+      "limit": 20
+    },
+    "response": {
+      "schema_version": 1,
+      "ok": true,
+      "visibility": "PRIVATE_NEWSROOM",
+      "projection_generated_epoch": 1797600000,
+      "result": {
+        "episodes": [
+          {
+            "episode_id": "TEST_ONLY",
+            "title": "Synthetic example — not a broadcast",
+            "publication_status": "PUBLISHED",
+            "published_at": "2020-01-01T00:00:00Z",
+            "distribution_status": "PRIVATE_ONLY",
+            "recognition_status": "REVIEWED",
+            "revision": 1,
+            "manifest_sha256": "c773fa1ae43dabf6f4588b9882be9932432772eb6083c6e9843fdefef27ca81f",
+            "artifact_presence": {
+              "script": true,
+              "as_aired_pdf": true,
+              "manifest": true
+            },
+            "legacy_script_count": 0,
+            "legacy_schema1_revision_count": 0,
+            "script_exception": false,
+            "video_verification": "OPERATOR_ATTESTED_REFERENCE_ONLY",
+            "archive_status": "ARTIFACTS_PRESENT"
+          }
+        ],
+        "next_after": null
+      }
+    }
+  },
+  "episode": {
+    "request": {
+      "schema_version": 1,
+      "operation": "episode",
+      "episode_id": "TEST_ONLY"
+    },
+    "response": {
+      "schema_version": 1,
+      "ok": true,
+      "visibility": "PRIVATE_NEWSROOM",
+      "projection_generated_epoch": 1797600000,
+      "result": {
+        "match_status": "MATCHED",
+        "episode": {
+          "episode_id": "TEST_ONLY",
+          "title": "Synthetic example — not a broadcast",
+          "publication_status": "PUBLISHED",
+          "published_at": "2020-01-01T00:00:00Z",
+          "distribution_status": "PRIVATE_ONLY",
+          "recognition_status": "REVIEWED",
+          "revision": 1,
+          "manifest_sha256": "c773fa1ae43dabf6f4588b9882be9932432772eb6083c6e9843fdefef27ca81f",
+          "artifact_presence": {
+            "script": true,
+            "as_aired_pdf": true,
+            "manifest": true
+          },
+          "legacy_script_count": 0,
+          "legacy_schema1_revision_count": 0,
+          "script_exception": false,
+          "video_verification": "OPERATOR_ATTESTED_REFERENCE_ONLY",
+          "archive_status": "ARTIFACTS_PRESENT"
+        },
+        "revisions": [
+          {
+            "revision": 1,
+            "manifest_sha256": "c773fa1ae43dabf6f4588b9882be9932432772eb6083c6e9843fdefef27ca81f"
+          }
+        ],
+        "revision_history_limit": 50
+      }
+    }
+  },
+  "recognition": {
+    "request": {
+      "schema_version": 1,
+      "operation": "recognition",
+      "episode_id": "TEST_ONLY",
+      "offset": 0,
+      "limit": 20
+    },
+    "response": {
+      "schema_version": 1,
+      "ok": true,
+      "visibility": "PRIVATE_NEWSROOM",
+      "projection_generated_epoch": 1797600000,
+      "result": {
+        "match_status": "MATCHED",
+        "recognition_status": "REVIEWED",
+        "revision": 1,
+        "manifest_sha256": "c773fa1ae43dabf6f4588b9882be9932432772eb6083c6e9843fdefef27ca81f",
+        "occurrences": [
+          {
+            "subject_id": "subject1",
+            "player_tag": null,
+            "player_name": "Example Player",
+            "clan_tag": null,
+            "attributes": {
+              "defensive_replay": false,
+              "featured": true,
+              "individual_analysis": false,
+              "name_displayed": true,
+              "name_spoken": true,
+              "offensive_replay": true,
+              "primary_subject": true
+            },
+            "individual_replay": true,
+            "level": "FEATURED",
+            "story_id": "story1",
+            "segment": "Featured Replays",
+            "story_subject_count": 1,
+            "segment_subject_count": 1,
+            "start_ms": 0,
+            "end_ms": 30000
+          }
+        ],
+        "next_offset": null
+      }
+    }
+  },
+  "not_found": {
+    "request": {
+      "schema_version": 1,
+      "operation": "episode",
+      "episode_id": "MISSING"
+    },
+    "response": {
+      "schema_version": 1,
+      "ok": true,
+      "visibility": "PRIVATE_NEWSROOM",
+      "projection_generated_epoch": 1797600000,
+      "result": {
+        "match_status": "NOT_FOUND"
+      }
+    }
+  },
+  "errors": [
+    {
+      "schema_version": 1,
+      "ok": false,
+      "error": "UNAUTHORIZED"
+    },
+    {
+      "schema_version": 1,
+      "ok": false,
+      "error": "INVALID_REQUEST"
+    },
+    {
+      "schema_version": 1,
+      "ok": false,
+      "error": "QUERY_UNAVAILABLE"
+    }
+  ]
+}

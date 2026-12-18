@@ -1,6 +1,6 @@
 # Preservation coverage
 
-Written by bash-nation-save v2.1 on every run. It carries no timestamps,
+Written by bash-nation-save v2.2 on every run. It carries no timestamps,
 so it changes only when what is preserved changes.
 
 ## Core and Discord
@@ -16,7 +16,8 @@ so it changes only when what is preserved changes.
 - apps/atw-activation: 10 files (from /opt/bnsn-atw-activation)
 - apps/core-collectors: 1 files (from /opt/bnsn-core-collectors)
 - release-sources/2026-12-17: 135 files (from /root/bash-nation-github/approved-release-sources-20261217-v1)
-- operations/core-services: 13 files (from /etc/systemd/system)
+- release-sources/2026-12-18: 23 files (from /root/bash-nation-github/approved-release-sources-20261218-v1)
+- operations/core-services: 15 files (from /etc/systemd/system)
 
 ## Release source and deployment definitions
 

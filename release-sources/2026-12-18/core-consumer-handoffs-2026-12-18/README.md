@@ -1,0 +1,5 @@
+# Core consumer coordination — December 18, 2026
+- Send DISCORD-HANDOFF.md to Discord and Infrastructure. It includes the exact approved connection, installed permission and performance evidence, and open acceptance checks. No cutover.
+- Send WEBSITE-BROADCAST-HANDOFF.md with CONTRACT.md, wire-examples.synthetic.json, recognition-manifest.schema.json and example.synthetic.json to Website and Broadcast. Synthetic wire examples are not real episode data.
+- MILESTONE.md is Core's dated backlog/technical evidence addendum.
+- Core operator only: verify ZIP and SHA256SUMS; run bash update-docs.sh on authoritative production server to append milestone, preserve through the existing Git workflow and create a new immutable continuity checkpoint. No application or unit changes. This deliberately does NOT yet extend the v2.1 live unit allowlist; return baseline and actual bridge hash results for follow-up. Both prior release ZIPs must exist under /root with exact checksums or already in the current checkpoint. Original documents/checkpoint retained; on error stop, inspect backup and checkpoint-source, do not rerun blindly. No new DB access or API calls.

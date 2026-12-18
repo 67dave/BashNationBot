@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "network": "BNSN",
+  "episode_id": "SYNTHETIC_TEST_ONLY",
+  "title": "Synthetic example \u2014 not a broadcast",
+  "season": null,
+  "runtime_ms": 30000,
+  "revision": 1,
+  "supersedes_sha256": null,
+  "publication_status": "UNPUBLISHED",
+  "published_at": null,
+  "publication_evidence": null,
+  "review_status": "PENDING",
+  "review_basis": null,
+  "video": {
+    "filename": "synthetic.mp4",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "script": {
+    "filename": "synthetic.md",
+    "sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "missing_script_reason": null,
+  "as_aired_pdf": {
+    "filename": "synthetic.pdf",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "segments": [
+    {
+      "segment_id": "seg1",
+      "name": "Featured Replays",
+      "start_ms": 0,
+      "end_ms": 30000,
+      "segment_subject_count": 1
+    }
+  ],
+  "stories": [
+    {
+      "story_id": "story1",
+      "segment_id": "seg1",
+      "title": "Illustrative solo replay",
+      "start_ms": 0,
+      "end_ms": 30000,
+      "story_subject_count": 1,
+      "anonymous_subject_count": 0,
+      "recognitions": [
+        {
+          "subject_id": "subject1",
+          "player_name": "Example Player",
+          "player_tag": null,
+          "clan_tag": null,
+          "scope": "UNKNOWN",
+          "attributes": {
+            "name_displayed": true,
+            "name_spoken": true,
+            "individual_analysis": false,
+            "offensive_replay": true,
+            "defensive_replay": false,
+            "featured": true,
+            "primary_subject": true
+          },
+          "individual_replay": true,
+          "achievement": "Synthetic example only",
+          "presenter": null,
+          "displayed_name": "Example Player",
+          "spoken_name": "Example Player",
+          "role": "PRIMARY",
+          "screen_time_ms": null,
+          "replay_duration_ms": 25000,
+          "evidence_ids": [
+            "e1"
+          ]
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "e1",
+      "kind": "REPLAY",
+      "start_ms": 0,
+      "end_ms": 25000,
+      "description": "Synthetic evidence, not actual footage",
+      "pdf_page": null
+    }
+  ],
+  "unknowns": [
+    "All hashes are placeholders; no actual broadcast or publication."
+  ],
+  "unaired_notes": []
+}
