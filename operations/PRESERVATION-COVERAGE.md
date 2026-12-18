@@ -1,6 +1,6 @@
 # Preservation coverage
 
-Written by bash-nation-save v2.3 on every run. It carries no timestamps,
+Written by bash-nation-save v2.4 on every run. It carries no timestamps,
 so it changes only when what is preserved changes.
 
 ## Core and Discord
@@ -19,6 +19,7 @@ so it changes only when what is preserved changes.
 - release-sources/2026-12-18: 23 files (from /root/bash-nation-github/approved-release-sources-20261218-v1)
 - apps/competitive-ledger: 15 files (from /opt/bnsn-competitive-ledger)
 - release-sources/2026-12-18-ledger: 67 files (from /root/bash-nation-github/approved-release-sources-20261218-ledger-v1)
+- release-sources/2026-12-18-cwl: 84 files (from /root/bash-nation-github/approved-release-sources-20261218-cwl-v2)
 - operations/core-services: 17 files (from /etc/systemd/system)
 
 ## Release source and deployment definitions
