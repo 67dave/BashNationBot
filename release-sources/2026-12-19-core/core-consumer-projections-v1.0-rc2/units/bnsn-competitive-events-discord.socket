@@ -1,0 +1,15 @@
+[Unit]
+Description=BashNation private events projection preview
+
+[Socket]
+ListenStream=/run/bnsn-competitive-events-discord.sock
+SocketUser=bnsn-discord
+SocketGroup=bnsn-discord
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+Backlog=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

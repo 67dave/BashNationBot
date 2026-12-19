@@ -1,0 +1,9 @@
+# BashNation Core Family Leadership v1.0-stage — December 19, 2026 ET
+
+Production stage only. Builds on accepted family Player War Intelligence v1.2 and established home member-activity pilot; copies included only for local tests. Actual stage imports exact installed source and does not replace or reinstall existing functions. Root operator runs checksum-pinned stage on production. 18 local tests verify source scoping, null-vs-zero, gaps/reset/positive intervals, cross-clan isolation, upgrade deduplication/conflict, validated war participation, response bounds. Real source compatibility and combined load are not yet established.
+
+Run `bash stage.sh 2026-12`. Existing services checked before/after; four sequential bounded read-only projections. All six pinned engine hashes must match. If mismatch, stop and report. Do not skip guards. Each clan result retained only in a new root-private stage folder. Send aggregate terminal output, not private player JSON. Each per-clan process has 105-second timeout and 512 MiB virtual-address cap; no service installation. Current and historical roster are distinct, no duplicate collectors.
+
+Next upon acceptance: reconcile missing fields and actual coverage, verify website legacy leadership contract including home/away role/eligibility policy, select a Core-owned projection and exact peer authorization with Infrastructure; no direct SQLite grants to Website. Core owns source/semantics while Website handles display and human grants. No production permission change requested yet.
+
+Prior milestone: Core installed CWL final outcome interface v0.19K-E2, actual CLI receipt verified by operator Dec 18 (76 stage + 8 deployment tests). Technical documentation and new continuity checkpoint command was provided; completion not yet returned. Archive operator intake still awaits one genuine reviewed bundle.

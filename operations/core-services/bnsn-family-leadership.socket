@@ -1,0 +1,15 @@
+[Unit]
+Description=BashNation private leadership projection preview
+
+[Socket]
+ListenStream=/run/bnsn-family-leadership.sock
+SocketUser=bnsn-online-admin
+SocketGroup=bnsn-online-admin
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+Backlog=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

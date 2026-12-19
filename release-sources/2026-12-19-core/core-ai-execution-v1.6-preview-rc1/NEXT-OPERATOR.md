@@ -1,0 +1,8 @@
+# Next operator / Website–Core coordination
+
+1. Verify ZIP and stage.sh on authoritative server; return output. It validates all three Core and eight Website source files, then isolated tests.
+2. Send WEBSITE-HANDOFF.md and this README to the Website chat. Ask for adapter mock parity and residual commentary/dependency assessment. Existing worker remains untouched.
+3. On successful stage, request Infrastructure design approval for actual worker (below). No production activation until independently approved.
+
+## Proposed Infrastructure review — AI-EXEC-001 (design only)
+Dedicated local Unix socket /run/bnsn-ai-execution-website.sock, mode 0600, exact dedicated non-root Website worker peer UID (identity to be coordinated; current root worker is not a safe final peer). Core trusted worker identity; no Website direct writable canonical DB grant or Core credential. Separate private Core receipt directory, 0700/0600, 32 MiB maximum, 4096 files; consistent backups with canonical AI rows and recovery procedure. No new public listener. Candidate single connection, single synchronous worker, 256 MiB, eight tasks, 120-second hard runtime, proposed 45 sec per provider attempt, 2 sec framing. Restrict outgoing provider HTTPS to the approved endpoint; assess practical egress enforcement, TLS and credential isolation. No changes to configured global AI budget or model; no paid live validation implicit in design approval. No Discord authorization. Existing Website worker untouched until full parity and separately approved cutover. Record rollback/unknown request reconciliation and test combined existing service workloads.

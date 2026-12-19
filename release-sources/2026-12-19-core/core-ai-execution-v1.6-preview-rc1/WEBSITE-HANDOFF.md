@@ -1,0 +1,14 @@
+# Core → Website: v1.1 structured parity candidate
+
+Source received and reviewed. Core accepts the existing three editorial purposes, exact prompts and structured result schemas, 1600/1400 output ceilings, one correction retry for drafts and no transport retries. Core will perform validation and accounting internally, not let callers finalize rows. Website retains user/job authorization, credits, editorial drafts/publication, automatic newsroom scheduling, direct no-AI answers and factual fallback.
+
+Provisional stage request:
+```json
+{"schema_version":1,"operation":"generate","request_id":"0123456789abcdef0123456789abcdef","kind":"article","input":{"facts":{"verified_story_facts":[{"id":"f1","verified_statement":"Synthetic clan earned 30 stars."}]},"voice":"desk","automatic":false}}
+```
+Other kinds: rewrite input {facts:{verified_story_facts,current_article:{headline,summary,body},requested_rewrite},source:<original facts object>}; question input {question,snapshot,source_labels}. Stable 32 lowercase hex ID per logical job; persist before dispatch. Core handles correction under same logical ID. Responses include structured output, usage, generation_id, prompt_version, provider_response_id, fingerprint, attempts, replayed, ok. Errors distinguish pre-reservation denial and uncertain/failed reconciliation. No new ID after uncertain result. No live socket exists.
+
+Please prepare a mock-only adapter / parity tests covering stable IDs, job/credit state and direct-answer/fallback behavior. Measure real payload sizes using aggregate counts only; no private data export. Inventory all residual in-process AI commentary and direct Core reads/writes and propose isolated worker identity. Existing worker must remain unchanged until full end-to-end parity and Infrastructure approval. Final contract pending failure receipt design / reconciliation, result retention, source provenance and live commentary boundary. No live provider calls or service activation.
+
+## v1.2 transport-stage update
+Transport now implemented against fixed HTTPS endpoint; stage all simulated. Settled failures preserve safe HTTP status (e.g. 401 for the existing factual fallback, 429 for quota/rate-limit handling) on retry/replay of the same logical ID. Explicit initial policy block returns credit_disposition=NO_RESERVATION; after a reserved attempt, credit_disposition=RETAIN. This is a proposed signal, not authorization to alter site credit accounting. Unknown outcomes must never automatically release credits or create a new request ID. A pre-reservation rejection without a disposition requires reconciliation with the approved Website policy. Please test same ID retries and restart, paid/uncharged direct answers, 401 fallback, correction counted as 2 Core attempts / 1 user job, and unknown outcomes using simulation only.

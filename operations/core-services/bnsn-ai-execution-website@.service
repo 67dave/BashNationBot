@@ -1,0 +1,31 @@
+[Unit]
+Description=BashNation Core Website AI synthetic-only preview
+
+[Service]
+Type=exec
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bnsn-ai-execution-preview
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-ai-execution-preview/preview_entry.py --preview
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=120
+MemoryMax=256M
+TasksMax=8
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+ReadWritePaths=/var/lib/bnsn-ai-execution-preview
+InaccessiblePaths=/opt/bash-nation-bot

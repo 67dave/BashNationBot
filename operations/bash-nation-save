@@ -1,5 +1,5 @@
 #!/bin/bash
-# bash-nation-save v2.5 (December 18, 2026)
+# bash-nation-save v2.6 (December 19, 2026)
 # Additive preservation: independent collectors, approved release source,
 # exact live service definitions. Existing security/commit flow unchanged.
 #
@@ -411,6 +411,7 @@ APPS = [
     ("release-sources/2026-12-18-ledger", Path("/root/bash-nation-github/approved-release-sources-20261218-ledger-v1")),
     ("release-sources/2026-12-18-cwl", Path("/root/bash-nation-github/approved-release-sources-20261218-cwl-v2")),
     ("release-sources/2026-12-18-upgrade", Path("/root/bash-nation-github/approved-release-sources-20261218-upgrade-v1")),
+    ("release-sources/2026-12-19-core", Path("/root/bash-nation-github/approved-release-sources-20261219-core-v1")),
 ]
 APP_SUFFIXES = {".py", ".md", ".service", ".timer", ".socket", ".conf", ".sh"}
 APP_SKIP_DIRS = {
@@ -571,6 +572,29 @@ if preserve_apps:
     if upgrade_source_actual != set(upgrade_source_expected):
         raise SystemExit("STOP: Approved upgrade source membership changed.")
 
+
+    # Additional immutable, root-private, exact manifest-pinned upgrade release.
+    dec19_source_root = Path("/root/bash-nation-github/approved-release-sources-20261219-core-v1")
+    dec19_source_manifest = dec19_source_root / "MANIFEST.json"
+    if (dec19_source_root.is_symlink() or not dec19_source_root.is_dir()
+            or dec19_source_root.stat().st_uid != 0 or dec19_source_root.stat().st_mode & 0o077
+            or not dec19_source_manifest.is_file() or dec19_source_manifest.is_symlink()
+            or hashlib.sha256(dec19_source_manifest.read_bytes()).hexdigest() != "67d8adddba96c462a8974d69434f23867c85b09ad45e54875c3fb79743e5f30d"):
+        raise SystemExit("STOP: Approved December 19 source manifest unavailable or changed.")
+    dec19_source_expected = json.loads(dec19_source_manifest.read_text())
+    dec19_source_actual = set()
+    for path in dec19_source_root.rglob("*"):
+        if path.is_symlink() or (not path.is_dir() and not path.is_file()):
+            raise SystemExit("STOP: Unsafe approved December 19 source path.")
+        if path.is_file() and path != dec19_source_manifest:
+            relative = path.relative_to(dec19_source_root).as_posix()
+            if (relative not in dec19_source_expected or path.stat().st_size > APP_MAX_BYTES
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != dec19_source_expected[relative]):
+                raise SystemExit("STOP: Approved December 19 release changed: " + relative)
+            dec19_source_actual.add(relative)
+    if dec19_source_actual != set(dec19_source_expected):
+        raise SystemExit("STOP: Approved December 19 source membership changed.")
+
     for repo_dir, root in APPS:
         if root.is_symlink() or not root.is_dir():
             raise SystemExit(
@@ -603,7 +627,8 @@ if preserve_apps:
 
                 # JSON permitted only for these three hash-pinned synthetic/schema files.
                 approved_json = repo_dir == "release-sources/2026-12-18" and inside in ['core-consumer-handoffs-2026-12-18/example.synthetic.json', 'core-consumer-handoffs-2026-12-18/recognition-manifest.schema.json', 'core-consumer-handoffs-2026-12-18/wire-examples.synthetic.json']
-                if path.is_symlink() or (path.suffix not in APP_SUFFIXES and not approved_json):
+                approved_sql = repo_dir == "release-sources/2026-12-19-core" and inside in ['core-ai-execution-v1.6-preview-rc1/fixture-schema.sql']
+                if path.is_symlink() or (path.suffix not in APP_SUFFIXES and not approved_json and not approved_sql):
                     continue
                 if any(w in name.lower() for w in APP_SKIP_WORDS):
                     continue
@@ -653,6 +678,16 @@ if preserve_apps:
         ("bnsn-player-war-discord@.service", "apps/player-war"),
         ("bnsn-competitive-ledger.service", "apps/competitive-ledger"),
         ("bnsn-competitive-ledger.timer", "apps/competitive-ledger"),
+        ("bnsn-ai-execution-website.socket", "release-sources/2026-12-19-core"),
+        ("bnsn-ai-execution-website@.service", "release-sources/2026-12-19-core"),
+        ("bnsn-family-leadership-projection.service", "release-sources/2026-12-19-core"),
+        ("bnsn-family-leadership-projection.timer", "release-sources/2026-12-19-core"),
+        ("bnsn-family-leadership.socket", "release-sources/2026-12-19-core"),
+        ("bnsn-family-leadership@.service", "release-sources/2026-12-19-core"),
+        ("bnsn-competitive-events-discord-projection.service", "release-sources/2026-12-19-core"),
+        ("bnsn-competitive-events-discord-projection.timer", "release-sources/2026-12-19-core"),
+        ("bnsn-competitive-events-discord.socket", "release-sources/2026-12-19-core"),
+        ("bnsn-competitive-events-discord@.service", "release-sources/2026-12-19-core"),
         ("bnsn-archive-bridge.socket", "apps/archive-bridge"),
         ("bnsn-archive-bridge@.service", "apps/archive-bridge"),
         ("bnsn-archive-projection.service", "apps/archive-bridge"),
@@ -706,7 +741,7 @@ for source_path, relative in self_items:
 lines = [
     "# Preservation coverage",
     "",
-    "Written by bash-nation-save v2.5 on every run. It carries no timestamps,",
+    "Written by bash-nation-save v2.6 on every run. It carries no timestamps,",
     "so it changes only when what is preserved changes.",
     "",
     "## Core and Discord",

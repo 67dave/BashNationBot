@@ -1,0 +1,7 @@
+# Core → Infrastructure — AI-EXEC-001 v1.6 synthetic preview request
+
+Request separate authorization for additive restricted synthetic-only production-server preview. Previously approved design and v1.5 99/99 server tests; v1.6 103/103 local tests, server stage pending. No actual paid call or website cutover. Exact package and rollback script supplied.
+
+Account: bnsn-website-ai (non-login, no extra groups). Socket /run/bnsn-ai-execution-website.sock mode 0600, exact peer UID, MaxConnections=1; bashbot worker; MemoryMax=256M, RuntimeMaxSec=120, TasksMax=8. Synthetic private storage /var/lib/bnsn-ai-execution-preview, bounded receipt store 32MiB/4096 files; no actual Core DB or provider access, no credential, AF_UNIX only, PrivateNetwork=yes, InaccessiblePaths=/opt/bash-nation-bot. Unit and app paths in README. No public listener. No additional spend. Account, app, unit files, dependency hashes, private synthetic receipts and rollback inventory included in recovery design.
+
+Approval requested: installation/activation of this synthetic-only socket, fixture accounting and specified synthetic smoke tests, including exact UID, DAC, replay, reconciliation and integrity. Existing Website worker and actual Core unchanged. No real payloads, canonical DB grants, paid testing, Website production integration or cutover. Return server-stage verification before approving install. Core owns deployment and rollback.

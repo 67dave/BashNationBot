@@ -1,0 +1,29 @@
+[Unit]
+Description=BashNation events read-only projection request
+
+[Service]
+Type=exec
+User=bnsn-event-reader
+Group=bnsn-event-reader
+WorkingDirectory=/opt/bnsn-competitive-events-discord
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-competitive-events-discord/gateway.py events
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=15s
+MemoryMax=128M
+TasksMax=8
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-/opt/bash-nation-bot/data -/var/lib/bnsn-competitive-ledger -/opt/bnsn-competitive-ledger
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077

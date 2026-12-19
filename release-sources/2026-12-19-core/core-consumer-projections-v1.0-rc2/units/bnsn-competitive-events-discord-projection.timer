@@ -1,0 +1,11 @@
+[Unit]
+Description=BashNation events staggered projection refresh
+
+[Timer]
+OnCalendar=*-*-* *:02/5:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=bnsn-competitive-events-discord-projection.service
+
+[Install]
+WantedBy=timers.target

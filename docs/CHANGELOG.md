@@ -1,5 +1,14 @@
 # Selected verified milestones
 
+## December 19, 2026 — AI synthetic preview and restricted Core projections
+
+AI-EXEC-001 v1.6 production synthetic-only preview accepted (103 stage tests, three operation/replay/reconcile probes, wrong peer and DAC denial, independent sandbox network and canonical DB denial). Dedicated socket 0600, non-login bnsn-website-ai, bashbot worker, one connection, 256 MiB/120 s/8 tasks. No production jobs, credential access, paid calls, spending or Website cutover authorized. Actual worker memory not measured in returned production smoke. Rollback receipt: /root/core-ai-preview-rollback-mtt07j06.
+
+LEADERSHIP-001 and EVENT-002B/DISCORD-005 restricted preview initial installation accepted; staggered schedules and lock retained. Two successful scheduled receipts per subsystem remain to be confirmed in this record. Canonical ledger stays root-private and notifications disabled. Discord dev5 home-CWL read-only acceptance complete; no second live session. January CWL rules and assignments remain unverified. Archive real-bundle rehearsal pending. See packaged continuity for full priorities.
+
+Next: Website synthetic adapter acceptance, separate approval for paid/live gateway, Discord statistical parity, projection refresh receipts, January CWL and family/war intelligence. Preserve private recovery artifacts separately; Git is sanitized source, not a database backup. All future release packages include a continuity checkpoint and manifest.
+- Preservation utility v2.6 installed and checksum-matched at checkpoint preparation; Git preservation verification follows.
+
 ## December 19, 2026 — Discord consumer accepted; Core projection stage correction
 
 - DISCORD-004: operator-reported production consumer acceptance for independently installed BashNation Discord v0.1-dev5, 86/86 tests. Existing dedicated home-clan historical CWL socket returned COMPLETE coverage, seven validated finalized December wars and 27 participants in 207.9 ms; exact player identity/evidence parity 181.8 ms; three unauthorized scope tests passed. Original bot remains sole active Discord session. No new collectors, automated notifications, or production cutover. Discord-owned command migration and statistical parity are next.

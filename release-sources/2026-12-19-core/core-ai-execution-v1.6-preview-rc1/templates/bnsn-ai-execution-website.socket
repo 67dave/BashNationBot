@@ -1,0 +1,14 @@
+[Unit]
+Description=BashNation Core Website AI execution candidate (do not activate)
+
+[Socket]
+ListenStream=/run/bnsn-ai-execution-website.sock
+SocketUser=bnsn-website-ai
+SocketGroup=bnsn-website-ai
+SocketMode=0600
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

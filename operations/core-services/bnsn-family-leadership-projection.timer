@@ -1,0 +1,11 @@
+[Unit]
+Description=BashNation leadership staggered projection refresh
+
+[Timer]
+OnCalendar=*-*-* *:00/5:00 UTC
+AccuracySec=1s
+Persistent=false
+Unit=bnsn-family-leadership-projection.service
+
+[Install]
+WantedBy=timers.target
