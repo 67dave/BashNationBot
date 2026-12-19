@@ -1,5 +1,5 @@
 #!/bin/bash
-# bash-nation-save v2.6 (December 19, 2026)
+# bash-nation-save v2.7 (December 19, 2026)
 # Additive preservation: independent collectors, approved release source,
 # exact live service definitions. Existing security/commit flow unchanged.
 #
@@ -412,6 +412,7 @@ APPS = [
     ("release-sources/2026-12-18-cwl", Path("/root/bash-nation-github/approved-release-sources-20261218-cwl-v2")),
     ("release-sources/2026-12-18-upgrade", Path("/root/bash-nation-github/approved-release-sources-20261218-upgrade-v1")),
     ("release-sources/2026-12-19-core", Path("/root/bash-nation-github/approved-release-sources-20261219-core-v1")),
+    ("release-sources/2026-12-19-live-ai", Path("/root/bash-nation-github/approved-release-sources-20261219-live-ai-v1")),
 ]
 APP_SUFFIXES = {".py", ".md", ".service", ".timer", ".socket", ".conf", ".sh"}
 APP_SKIP_DIRS = {
@@ -595,6 +596,29 @@ if preserve_apps:
     if dec19_source_actual != set(dec19_source_expected):
         raise SystemExit("STOP: Approved December 19 source membership changed.")
 
+    # AI-EXEC-001 v1.9 RC9 installer-fixed / RC8-runtime live gateway source/config snapshot.
+    live_ai_source_root = Path("/root/bash-nation-github/approved-release-sources-20261219-live-ai-v1")
+    live_ai_source_manifest = live_ai_source_root / "MANIFEST.json"
+    LIVE_AI_MANIFEST_SHA = "d770b0b26fa44de92c88c61080d23a959b16c6551d053a8c782a683098c33555"
+    if (live_ai_source_root.is_symlink() or not live_ai_source_root.is_dir()
+            or live_ai_source_root.stat().st_uid != 0 or live_ai_source_root.stat().st_mode & 0o077
+            or not live_ai_source_manifest.is_file() or live_ai_source_manifest.is_symlink()
+            or hashlib.sha256(live_ai_source_manifest.read_bytes()).hexdigest() != LIVE_AI_MANIFEST_SHA):
+        raise SystemExit("STOP: Approved December 19 live AI source manifest unavailable or changed.")
+    live_ai_expected = json.loads(live_ai_source_manifest.read_text())
+    live_ai_actual = set()
+    for path in live_ai_source_root.rglob("*"):
+        if path.is_symlink() or (not path.is_dir() and not path.is_file()):
+            raise SystemExit("STOP: Unsafe approved December 19 live AI source path.")
+        if path.is_file() and path != live_ai_source_manifest:
+            relative = path.relative_to(live_ai_source_root).as_posix()
+            if (relative not in live_ai_expected or path.stat().st_size > APP_MAX_BYTES
+                    or hashlib.sha256(path.read_bytes()).hexdigest() != live_ai_expected[relative]):
+                raise SystemExit("STOP: Approved December 19 live AI source changed: " + relative)
+            live_ai_actual.add(relative)
+    if live_ai_actual != set(live_ai_expected):
+        raise SystemExit("STOP: Approved December 19 live AI source membership changed.")
+
     for repo_dir, root in APPS:
         if root.is_symlink() or not root.is_dir():
             raise SystemExit(
@@ -631,7 +655,10 @@ if preserve_apps:
                 if path.is_symlink() or (path.suffix not in APP_SUFFIXES and not approved_json and not approved_sql):
                     continue
                 if any(w in name.lower() for w in APP_SKIP_WORDS):
-                    continue
+                    # The approved RC7 live-gateway source/backup helper is a
+                    # reviewed source file, not a private database backup.
+                    if not (repo_dir == "release-sources/2026-12-19-live-ai" and inside.endswith("backup_live.py")):
+                        continue
                 if path.stat().st_size > APP_MAX_BYTES:
                     oversized.append(inside)
                     continue
@@ -741,7 +768,7 @@ for source_path, relative in self_items:
 lines = [
     "# Preservation coverage",
     "",
-    "Written by bash-nation-save v2.6 on every run. It carries no timestamps,",
+    "Written by bash-nation-save v2.7 on every run. It carries no timestamps,",
     "so it changes only when what is preserved changes.",
     "",
     "## Core and Discord",
@@ -862,7 +889,14 @@ while IFS= read -r -d '' file; do
     name="${file#$STAGING/}"
     mkdir -p "$(dirname "$REPO/$name")"
     cp "$file" "$REPO/$name"
-    git add -- "$name"
+    # Explicit reviewed exception: the approved RC9 live-gateway source
+    # snapshot includes backup_live.py (a source helper, not a DB backup),
+    # whose filename matches the repository's generic *backup* ignore rule.
+    if [[ "$name" == "release-sources/2026-12-19-live-ai/"*"/backup_live.py" ]]; then
+        git add -f -- "$name"
+    else
+        git add -- "$name"
+    fi
 done < <(find "$STAGING" -type f -print0 | sort -z)
 
 echo "===== STAGED CHANGES ====="

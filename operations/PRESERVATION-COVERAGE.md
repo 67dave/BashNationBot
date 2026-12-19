@@ -1,6 +1,6 @@
 # Preservation coverage
 
-Written by bash-nation-save v2.6 on every run. It carries no timestamps,
+Written by bash-nation-save v2.7 on every run. It carries no timestamps,
 so it changes only when what is preserved changes.
 
 ## Core and Discord
@@ -22,6 +22,7 @@ so it changes only when what is preserved changes.
 - release-sources/2026-12-18-cwl: 84 files (from /root/bash-nation-github/approved-release-sources-20261218-cwl-v2)
 - release-sources/2026-12-18-upgrade: 7 files (from /root/bash-nation-github/approved-release-sources-20261218-upgrade-v1)
 - release-sources/2026-12-19-core: 163 files (from /root/bash-nation-github/approved-release-sources-20261219-core-v1)
+- release-sources/2026-12-19-live-ai: 15 files (from /root/bash-nation-github/approved-release-sources-20261219-live-ai-v1)
 - operations/core-services: 27 files (from /etc/systemd/system)
 
 ## Release source and deployment definitions
