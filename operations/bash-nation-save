@@ -1,5 +1,5 @@
 #!/bin/bash
-# bash-nation-save v2.7 (December 19, 2026)
+# bash-nation-save v2.8 (December 19, 2026)
 # Additive preservation: independent collectors, approved release source,
 # exact live service definitions. Existing security/commit flow unchanged.
 #
@@ -400,6 +400,7 @@ preserve_apps = os.environ.get("PRESERVE_APPS") == "1"
 apps_note = os.environ.get("APPS_NOTE", "")
 
 APPS = [
+    ('release-sources/2026-12-19-close', Path('/root/bash-nation-github/approved-release-sources-20261219-close-v1')),
     ("apps/player-war", Path("/opt/bnsn-player-war")),
     ("apps/archive-bridge", Path("/opt/bnsn-archive-bridge")),
     ("apps/atw-gateway", Path("/opt/bnsn-atw-gateway")),
@@ -619,6 +620,29 @@ if preserve_apps:
     if live_ai_actual != set(live_ai_expected):
         raise SystemExit("STOP: Approved December 19 live AI source membership changed.")
 
+
+    # Exact immutable source snapshot for December 19 closing cycle.
+    closing_root = Path('/root/bash-nation-github/approved-release-sources-20261219-close-v1')
+    closing_manifest = closing_root / "MANIFEST.json"
+    if (closing_root.is_symlink() or not closing_root.is_dir()
+            or closing_root.stat().st_uid != 0 or closing_root.stat().st_mode & 0o077
+            or not closing_manifest.is_file() or closing_manifest.is_symlink()
+            or hashlib.sha256(closing_manifest.read_bytes()).hexdigest() != 'ffd0e51d4a44cea321fe30f92a86c99fe823492cd77b4d61ed3d937a8e49cc66'):
+        raise SystemExit("STOP: Closing source manifest missing or altered.")
+    closing_expected = json.loads(closing_manifest.read_text())
+    closing_actual = set()
+    for closing_path in closing_root.rglob("*"):
+        if closing_path.is_symlink() or (not closing_path.is_dir() and not closing_path.is_file()):
+            raise SystemExit("STOP: Unsafe closing source member.")
+        if closing_path.is_file() and closing_path != closing_manifest:
+            closing_rel = closing_path.relative_to(closing_root).as_posix()
+            if (closing_rel not in closing_expected or closing_path.stat().st_size > APP_MAX_BYTES
+                    or hashlib.sha256(closing_path.read_bytes()).hexdigest() != closing_expected[closing_rel]):
+                raise SystemExit("STOP: Closing source member changed: " + closing_rel)
+            closing_actual.add(closing_rel)
+    if closing_actual != set(closing_expected):
+        raise SystemExit("STOP: Closing source membership changed.")
+
     for repo_dir, root in APPS:
         if root.is_symlink() or not root.is_dir():
             raise SystemExit(
@@ -652,7 +676,7 @@ if preserve_apps:
                 # JSON permitted only for these three hash-pinned synthetic/schema files.
                 approved_json = repo_dir == "release-sources/2026-12-18" and inside in ['core-consumer-handoffs-2026-12-18/example.synthetic.json', 'core-consumer-handoffs-2026-12-18/recognition-manifest.schema.json', 'core-consumer-handoffs-2026-12-18/wire-examples.synthetic.json']
                 approved_sql = repo_dir == "release-sources/2026-12-19-core" and inside in ['core-ai-execution-v1.6-preview-rc1/fixture-schema.sql']
-                if path.is_symlink() or (path.suffix not in APP_SUFFIXES and not approved_json and not approved_sql):
+                if path.is_symlink() or (path.suffix not in APP_SUFFIXES and not approved_json and not approved_sql and not (repo_dir == 'release-sources/2026-12-19-close' and inside in ['core-ai-editorial-v1.7-stage/fixture-schema.sql'])):
                     continue
                 if any(w in name.lower() for w in APP_SKIP_WORDS):
                     # The approved RC7 live-gateway source/backup helper is a
@@ -696,6 +720,8 @@ if preserve_apps:
     # Explicit service-unit allowlist; never recurse through /etc or capture
     # runtime state. The corresponding app's exact-value scan is retained.
     unit_sources = [
+        ('bnsn-ai-execution-live.socket', 'release-sources/2026-12-19-live-ai'),
+        ('bnsn-ai-execution-live@.service', 'release-sources/2026-12-19-live-ai'),
         ("bnsn-core-collector@.service", "apps/core-collectors"),
         ("bnsn-core-wars.timer", "apps/core-collectors"),
         ("bnsn-core-players.timer", "apps/core-collectors"),
@@ -768,7 +794,7 @@ for source_path, relative in self_items:
 lines = [
     "# Preservation coverage",
     "",
-    "Written by bash-nation-save v2.7 on every run. It carries no timestamps,",
+    "Written by bash-nation-save v2.8 on every run. It carries no timestamps,",
     "so it changes only when what is preserved changes.",
     "",
     "## Core and Discord",

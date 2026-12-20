@@ -1,0 +1,37 @@
+# Authorized conditional live gateway connection (no paid execution while gate closed).
+[Unit]
+Description=BashNation Core Website AI execution live gateway connection
+
+[Service]
+Type=exec
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bnsn-ai-execution
+ExecStart=/opt/bash-nation-bot/.venv/bin/python -I -B /opt/bnsn-ai-execution/live_entry.py --live
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=120
+MemoryMax=256M
+TasksMax=8
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# Fails closed: no outbound IP destination is allowed by the base unit.
+# deploy_live.py generates a root-owned drop-in allowing only addresses
+# resolved for the fixed provider endpoint plus DNS resolver(s) at activation.
+IPAddressDeny=any
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+StateDirectory=bnsn-ai-execution
+StateDirectoryMode=0700
+ReadWritePaths=/var/lib/bnsn-ai-execution /opt/bash-nation-bot/data
+LoadCredential=provider-key:/etc/bnsn-ai-execution/provider-key

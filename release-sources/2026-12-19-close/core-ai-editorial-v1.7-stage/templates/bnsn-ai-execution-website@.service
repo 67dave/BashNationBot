@@ -1,0 +1,32 @@
+[Unit]
+Description=BashNation Core Website AI execution connection candidate (live disabled)
+
+[Service]
+Type=exec
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bnsn-ai-execution
+ExecStart=/usr/bin/python3 -I -B /opt/bnsn-ai-execution/entry.py --live
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+RuntimeMaxSec=120
+MemoryMax=256M
+TasksMax=8
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+StateDirectory=bnsn-ai-execution
+StateDirectoryMode=0700
+ReadWritePaths=/opt/bash-nation-bot/data
+LoadCredential=provider-key:/etc/bnsn-ai-execution/provider-key
