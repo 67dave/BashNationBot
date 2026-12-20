@@ -222,6 +222,66 @@ def status_embed(data):
     return embed
 
 
+def roster_status_embeds(data):
+    """Display the authoritative qualification result for every recorded current member."""
+    players = [p for p in data["players"] if p["current_member"]]
+    order = {"QUALIFIED": 0, "NOT YET QUALIFIED": 1,
+             "MISS LIMIT EXCEEDED": 2, "DATA REVIEW REQUIRED": 3}
+    players.sort(key=lambda p: (
+        order.get(p["status"], 4), str(p["name"]).casefold(), p["tag"]
+    ))
+    counts = {key: sum(p["status"] == key for p in players) for key in order}
+    other = len(players) - sum(counts.values())
+    summary = discord.Embed(
+        title="🎁 BashNation | Giveaway Standings",
+        description=f"**{data['month']}** · Provisional · Finalized wars only",
+        color=0xF59E0B if data["issues"] or other else GREEN
+    )
+    for label, value in (
+        ("Current members", len(players)),
+        ("✅ Qualified", counts["QUALIFIED"]),
+        ("🟡 Working toward eligibility", counts["NOT YET QUALIFIED"]),
+        ("❌ Miss limit exceeded", counts["MISS LIMIT EXCEEDED"]),
+        ("⚠️ Review required", counts["DATA REVIEW REQUIRED"] + other),
+        ("Finalized wars / data issues", f"{len(data['wars'])} / {len(data['issues'])}")
+    ):
+        summary.add_field(name=label, value=str(value), inline=True)
+    summary.set_footer(text=("Latest recorded roster: " + str(data["roster_observed"]))[:2048])
+    if not players:
+        summary.description += "\nNo recorded current members."
+        return [summary]
+
+    def row(p):
+        status = p["status"]
+        if status == "QUALIFIED" and p["eligible"]:
+            label = "✅ Qualified"
+        elif status == "NOT YET QUALIFIED":
+            label = f"🟡 Needs {p['wars_needed']} more war(s)"
+            if p["regular_needed"]:
+                label += f", including {p['regular_needed']} regular"
+        elif status == "MISS LIMIT EXCEEDED":
+            label = "❌ Miss limit exceeded"
+        else:
+            label = "⚠️ Data review required"
+        # Keep mobile-friendly lines and disable mention handling at send time.
+        name = safe(str(p["name"])[:80])
+        return (f"**{name}** — {label}\n"
+                f"CWL {p['cwl']} · Regular {p['regular']} · Total {p['total']} · Missed {p['missed_wars']}")
+    # Ten members per embed keeps the report far below Discord's description
+    # and per-message embed bounds, even with unusual escaped names.
+    chunks = [players[i:i+10] for i in range(0, len(players), 10)]
+    pages = [summary]
+    for number, chunk in enumerate(chunks, 1):
+        page = discord.Embed(
+            title=f"🎁 Giveaway roster · {number}/{len(chunks)}",
+            description="\n\n".join(row(p) for p in chunk),
+            color=GREEN
+        )
+        page.set_footer(text=f"{data['month']} · Provisional · CWL + regular wars")
+        pages.append(page)
+    return pages
+
+
 def register(group):
 
     @group.command(
@@ -316,13 +376,18 @@ def register(group):
             eligibility.collect
         )
 
-        await interaction.followup.send(
-            embed=status_embed(data),
-            ephemeral=True,
-            allowed_mentions=(
-                discord.AllowedMentions.none()
+        # Expanded roster is staff-only pending explicit role/channel policy.
+        # Ordinary members retain their exact existing summary access.
+        if interaction.guild_id and interaction.permissions.manage_guild:
+            embeds = roster_status_embeds(data)
+        else:
+            embeds = [status_embed(data)]
+        for embed in embeds:
+            await interaction.followup.send(
+                embed=embed,
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none()
             )
-        )
 
     @group.command(
         name="requirements",
