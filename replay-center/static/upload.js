@@ -14,6 +14,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   if (!input || !form) return;
+  // v0.163: keep the form token fresh so the page can stay open for hours.
+  const tokenField = form.querySelector('input[name="csrf_token"]');
+  const refreshToken = () => fetch('/upload/token', { credentials: 'same-origin', cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => { if (data && data.csrf_token && tokenField) tokenField.value = data.csrf_token; return !!(data && data.csrf_token); })
+    .catch(() => false);
+  setInterval(refreshToken, 10 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshToken(); });
   const successPanel = document.getElementById('upload-success');
   const anotherButton = document.getElementById('upload-another');
   if (anotherButton) anotherButton.addEventListener('click', () => {
@@ -61,6 +69,8 @@ document.addEventListener('DOMContentLoaded', () => {
     statusText.textContent = 'Uploading your replay…';
     detail.textContent = 'Keep this page open. The server will confirm when it has saved the video.';
 
+    let retried = false;
+    const send = () => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', form.action);
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
@@ -87,6 +97,14 @@ document.addEventListener('DOMContentLoaded', () => {
         successPanel.focus();
         return;
       }
+      if (xhr.status === 400 && result.code === 'form_expired' && !retried) {
+        retried = true;
+        statusText.textContent = 'Refreshing the page token and sending again…';
+        detail.textContent = 'This page was open for a while. No need to choose the video again.';
+        setProgress(0);
+        refreshToken().then(() => send());
+        return;
+      }
       button.disabled = false;
       if (xhr.status === 413) {
         statusText.textContent = 'Video is over the 1 GB limit.';
@@ -107,5 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
       detail.textContent = 'Check the review desk before retrying.';
     });
     xhr.send(new FormData(form));
+    };
+    refreshToken().then(() => send());
   });
 });

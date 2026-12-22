@@ -114,6 +114,7 @@ def csrf_token() -> str:
     if not token:
         token = secrets.token_urlsafe(32)
         session["csrf_token"] = token
+    session.permanent = True  # v0.163: rolling 8-hour session, refreshed on every request
     return token
 
 
@@ -128,7 +129,17 @@ def csrf_protect():
         expected = session.get("csrf_token", "")
         supplied = request.form.get("csrf_token", "")
         if not expected or not supplied or not hmac.compare_digest(expected, supplied):
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify(ok=False, code="form_expired", message="This page was open for a long time. Refreshing it and trying again."), 400
             abort(400, "Your form expired. Reload the page and try again.")
+
+
+@app.get("/upload/token")
+def upload_token():
+    """v0.163: fresh form token for a page that has been open a while (same-origin fetch, never cached)."""
+    response = jsonify(ok=True, csrf_token=csrf_token())
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def admin_required(view):
