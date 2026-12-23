@@ -256,30 +256,73 @@ def roster_status_embeds(data):
         if status == "QUALIFIED" and p["eligible"]:
             label = "✅ Qualified"
         elif status == "NOT YET QUALIFIED":
-            label = f"🟡 Needs {p['wars_needed']} more war(s)"
+            label = f"🟡 Needs {p['wars_needed']}"
             if p["regular_needed"]:
-                label += f", including {p['regular_needed']} regular"
+                label += f" ({p['regular_needed']} regular)"
         elif status == "MISS LIMIT EXCEEDED":
             label = "❌ Miss limit exceeded"
         else:
-            label = "⚠️ Data review required"
-        # Keep mobile-friendly lines and disable mention handling at send time.
+            label = "⚠️ Review required"
         name = safe(str(p["name"])[:80])
-        return (f"**{name}** — {label}\n"
-                f"CWL {p['cwl']} · Regular {p['regular']} · Total {p['total']} · Missed {p['missed_wars']}")
-    # Ten members per embed keeps the report far below Discord's description
-    # and per-message embed bounds, even with unusual escaped names.
-    chunks = [players[i:i+10] for i in range(0, len(players), 10)]
+        return (f"**{name}** · `{p['cwl']}/{p['regular']}/{p['total']}/{p['missed_wars']}` · {label}")
+
+    # Split on complete member rows, not arbitrary character boundaries.
+    # A conservative UTF-16 length also handles names containing emoji.
+    heading = "**CWL / Regular / Total / Missed**\n"
+    chunks = []
+    lines = []
+    length = text_size(heading)
+    for player in players:
+        line = row(player)
+        size = text_size(line) + 1
+        if lines and length + size > 3900:
+            chunks.append(lines)
+            lines = []
+            length = text_size(heading)
+        lines.append(line)
+        length += size
+    if lines:
+        chunks.append(lines)
     pages = [summary]
     for number, chunk in enumerate(chunks, 1):
         page = discord.Embed(
-            title=f"🎁 Giveaway roster · {number}/{len(chunks)}",
-            description="\n\n".join(row(p) for p in chunk),
+            title="🎁 Giveaway roster" + (f" · {number}/{len(chunks)}" if len(chunks)>1 else ""),
+            description=heading+"\n".join(chunk),
             color=GREEN
         )
-        page.set_footer(text=f"{data['month']} · Provisional · CWL + regular wars")
+        page.set_footer(text=f"{data['month']} · Provisional · Needs = additional wars")
         pages.append(page)
     return pages
+
+
+def text_size(value):
+    return len(str(value).encode("utf-16-le")) // 2
+
+
+def embed_size(embed):
+    data = embed.to_dict()
+    parts = [data.get("title", ""), data.get("description", ""),
+             data.get("footer", {}).get("text", ""), data.get("author", {}).get("name", "")]
+    for field in data.get("fields", []):
+        parts.extend((field["name"], field["value"]))
+    return sum(map(text_size, parts))
+
+
+def message_batches(embeds):
+    """Keep all embeds in one followup when possible; never discard rows."""
+    batch = []
+    size = 0
+    for embed in embeds:
+        length = embed_size(embed)
+        if length > 6000:
+            raise ValueError("Report embed exceeds Discord message limit")
+        if batch and (size + length > 5900 or len(batch) >= 10):
+            yield batch
+            batch, size = [], 0
+        batch.append(embed)
+        size += length
+    if batch:
+        yield batch
 
 
 def register(group):
@@ -382,9 +425,9 @@ def register(group):
             embeds = roster_status_embeds(data)
         else:
             embeds = [status_embed(data)]
-        for embed in embeds:
+        for batch in message_batches(embeds):
             await interaction.followup.send(
-                embed=embed,
+                embeds=batch,
                 ephemeral=True,
                 allowed_mentions=discord.AllowedMentions.none()
             )

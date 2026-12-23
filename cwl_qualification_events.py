@@ -13,7 +13,7 @@ import cwl_qualification_unified as qualification
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "data/qualification_events.db"
-VERSION = "0.19N-C6-rules-guard1"
+VERSION = "0.19N-C7-season-guard2"
 MAX_AGE = 900
 
 EXPECTED = {
@@ -207,7 +207,9 @@ def verify_migration(db, data):
     for clan in data["clans"]:
         season, tag = clan["season"], clan["clan_tag"]
         if season != "2026-12":
-            raise ValueError("Season not enabled for migrated event detection")
+            # Later seasons start clean. cwl_league_rules decides which seasons
+            # have reviewed rules; without them validate() withholds the clan.
+            continue
         row = db.execute("""
             SELECT replacement_snapshot FROM qualification_rules_migrations
             WHERE season=? AND clan_tag=? AND migration_version=?
@@ -227,16 +229,36 @@ def verify_migration(db, data):
             raise ValueError("Group identity changed; explicit review required: " + tag)
 
 
+def season_issue(db, clan):
+    """Seasons after December: rules must not change once a baseline exists."""
+    if clan["season"] == "2026-12" or not clan.get("league_rules"):
+        return None
+    row = db.execute("""
+        SELECT snapshot_json FROM qualification_state
+        WHERE season=? AND clan_tag=?
+    """, (clan["season"], clan["clan_tag"])).fetchone()
+    if row and json.loads(row[0]).get("league_rules") != clan["league_rules"]:
+        return "League rules changed since the season baseline"
+    return None
+
+
 def update(db, data, now=None):
     now = now or utcnow()
     clans = data["clans"]
 
     tags = [c["clan_tag"] for c in clans]
 
-    if len(tags) != len(EXPECTED) or set(tags) != EXPECTED:
+    if len(tags) != len(set(tags)) or not set(tags) <= EXPECTED:
         raise ValueError(
-            "Incomplete or duplicate tracked clan snapshot"
+            "Unexpected or duplicate tracked clan snapshot"
         )
+
+    # A clan can sit out a season or be drawn later than the others.
+    # December keeps its original all-clans check.
+    if set(tags) != EXPECTED:
+        if any(c["season"] == "2026-12" for c in clans):
+            raise ValueError("Incomplete tracked clan snapshot")
+        print("Clans without a CWL group:", len(EXPECTED - set(tags)))
 
     db.execute("BEGIN IMMEDIATE")
 
@@ -247,7 +269,7 @@ def update(db, data, now=None):
             tag = clan["clan_tag"]
             e = clan.get("source_evidence") or {}
             gid = e.get("group_id")
-            issue = validate(clan, now)
+            issue = validate(clan, now) or season_issue(db, clan)
 
             row = db.execute("""
                 SELECT group_id, snapshot_json,

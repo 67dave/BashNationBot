@@ -1,0 +1,1 @@
+4-59/5 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/cwl_rules/assignments.lock .venv/bin/python cwl_assignments.py >> data/cwl_rules/assignments.log 2>&1

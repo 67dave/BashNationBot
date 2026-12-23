@@ -1,8 +1,10 @@
 import argparse,json,hashlib
 from datetime import datetime,timezone
 from pathlib import Path
-from regular_history import history,ROOT,stamp
-CLANS={'#YOURCLANTAG':'#BashNation','#FAMILYCLAN_2':'Mad RaM','#FAMILYCLAN_3':'I Hawks','#FAMILYCLAN_4':'The Shadow Gate'}
+from regular_history import CLANS as CLAN_TAGS,history,ROOT,stamp
+import newsroom_wars as nw
+# Tags come from the installed regular_history so this file carries none of its own.
+CLANS=dict(zip(CLAN_TAGS,('#BashNation','Mad RaM','I Hawks','The Shadow Gate')))
 def detect(w):
     if w['status']!='validated_final': return []
     a=w['analysis']; clan=w['clan_tag']; own=a['own']; target=3*(own['attack_allowance']//2)
@@ -49,18 +51,43 @@ def in_period(w,cutoff):
     if cutoff is None:return True
     return stamp(w['end_time'])>=cutoff or (w.get('first_final_observed') is not None and stamp(w['first_final_observed'])>=cutoff)
 
-def render(data,limit=3,cutoff=None,latest=None):
+def newsroom_sections(archive,info,latest,cutoff,now):
+    print('===== TOWN HALL MATCHUPS =====')
+    print('Rosters from the newest archived regular-war observation. A zero is shown only when that roster is complete.')
+    for tag,name in CLANS.items():
+        try:
+            seen=[x for x in (archive['newest'].get(tag),((latest or {}).get(tag) or (None,None))[1::-1]) if x and x[0]]
+            nw.print_matchup(tag,name,max(seen,key=lambda x:x[0]) if seen else None,now)
+        except (ValueError,KeyError,TypeError,AttributeError):print('WARNING: Town Hall matchup unavailable for',name)
+    print('===== END TOWN HALL MATCHUPS =====')
+    print('===== PERFECT-WAR STREAK BREAKDOWN =====')
+    print('Current streak per clan, regular wars only. A perfect war is every star for that clan, whatever the result; perfect draws count but are not wins.')
+    print('Scoring triple: added new war stars. Repeat before perfect: added none while bases were open. After perfect: added none once every star was won.')
+    for tag,name in CLANS.items():
+        try:nw.print_streak_breakdown(tag,name,info[tag],detect)
+        except (ValueError,KeyError,TypeError,AttributeError):print('WARNING: Streak breakdown withheld for',name,'- attack evidence did not reconcile.')
+    print('===== END PERFECT-WAR STREAK BREAKDOWN =====')
+    print('===== RECENT WAR PLAY-BY-PLAY =====')
+    print(f'Latest {nw.BASE_DETAIL_WARS} validated wars per clan, extended to cover a current perfect-war or win streak (up to {nw.MAX_DETAIL_WARS}).')
+    for tag,name in CLANS.items():
+        try:
+            extra=[w for w in info[tag]['finals'] if cutoff and in_period(w,cutoff)]
+            nw.print_play_by_play(tag,name,archive,info[tag],extra)
+        except (ValueError,KeyError,TypeError,AttributeError):print('WARNING: Play-by-play unavailable for',name)
+    print('===== END RECENT WAR PLAY-BY-PLAY =====')
+
+def render(data,limit=3,cutoff=None,latest=None,archive=None,info=None,now=None,include_json=True):
     print('===== AROUND THE FAMILY — WAR RESULTS & LATEST DEVELOPMENTS =====')
     print('Archived-only partial coverage; UTC. Historical context is not automatically new since broadcast. Exact attack times unknown.')
     if cutoff:print('Broadcast cutoff UTC:',cutoff.isoformat())
     for warning in data['warnings']:print('WARNING:',warning)
-    try: achievements=discover(data)
+    try: achievements=discover(dict(data,wars=(archive or data)['wars']))
     except (ValueError,KeyError,TypeError,AttributeError):
         achievements={'events':[],'conflicting_event_ids':[]};print('WARNING: Achievement discovery unavailable; no credit inferred.')
     if achievements['conflicting_event_ids']:print('WARNING: Conflicting achievement evidence withheld.')
     for tag,name in CLANS.items():
         print('\nCLAN:',name,tag)
-        wars=sorted((w for w in data['wars'] if w['clan_tag']==tag),key=lambda w:w['end_time'],reverse=True)
+        wars=sorted((w for w in (archive or data)['wars'] if w['clan_tag']==tag),key=lambda w:w['end_time'],reverse=True)
         snap=(latest or {}).get(tag)
         if snap:
             raw,obs,health=snap;state=raw.get('state','unknown');print('Latest collector state:',safe(state),'| observed UTC:',obs.isoformat(),'|',health)
@@ -74,7 +101,12 @@ def render(data,limit=3,cutoff=None,latest=None):
                         if all(type(v) is int for v in (used,size,allowance)) and 0<=used<=size*allowance:remaining=0 if state=='warEnded' else size*allowance-used
                         print(safe(s.get('name')),'destruction:',safe(s.get('destructionPercentage')),'| attacks used:',safe(used),'| remaining:',remaining)
         else:print('Latest collector state unavailable; do not infer no war.')
-        finals=[w for w in wars if w['status']=='validated_final']; selected=[w for w in finals if in_period(w,cutoff)] if cutoff else finals[:3]
+        finals=[w for w in wars if w['status']=='validated_final']; selected=[w for w in finals if in_period(w,cutoff)] if cutoff else finals[:nw.SUMMARY_WARS if info else 3]
+        if info:
+            print(nw.streak_text(info[tag]['perfect'],'PERFECT-WAR STREAK'),'|',nw.streak_text(info[tag]['win'],'WIN STREAK'))
+            for w in info[tag]['detail']:
+                if w not in selected:selected.append(w)
+            selected.sort(key=lambda w:w['end_time'],reverse=True)
         if finals and finals[0] not in selected:selected.insert(0,finals[0])
         if not finals:print('No validated finalized war available in selected archive.')
         for w in selected:
@@ -88,7 +120,12 @@ def render(data,limit=3,cutoff=None,latest=None):
         for w in wars:
             if w['status']!='validated_final' and in_period(w,cutoff):print('UNVALIDATED WAR:',safe(w.get('state')),w['opponent_tag'],'| end UTC:',w['end_time'],'| observed UTC:',w.get('observed_at','unknown'),'| score:',w.get('score','unknown'),'|',safe(w.get('reason','not a validated final result')))
     print('===== END AROUND THE FAMILY SUMMARY =====')
+    if info:newsroom_sections(archive,info,latest,cutoff,now)
     print('===== DETAILED REGULAR WAR INTELLIGENCE =====')
+    if not include_json:
+        print('Raw JSON omitted; the sections above carry the same wars. Run regular_report.py --json to include it.')
+        print('===== END DETAILED REGULAR WAR INTELLIGENCE =====')
+        return
     print('Archived-only partial coverage; live observations not validated; times are UTC; full timeline is not an exact attack clock.')
     counts={}
     for w in data['wars']:
@@ -100,7 +137,17 @@ def render(data,limit=3,cutoff=None,latest=None):
         print(json.dumps(w,ensure_ascii=False,allow_nan=False))
     print('===== END DETAILED REGULAR WAR INTELLIGENCE =====')
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('--since');p.add_argument('--until');p.add_argument('--db',default=str(ROOT/'clan.db'));p.add_argument('--directory',default=str(ROOT/'regular_wars'));a=p.parse_args();now=stamp(a.until) if a.until else datetime.now(timezone.utc);cutoff=stamp(a.since) if a.since else None
+    p=argparse.ArgumentParser();p.add_argument('--since');p.add_argument('--until');p.add_argument('--db',default=str(ROOT/'clan.db'));p.add_argument('--directory',default=str(ROOT/'regular_wars'));p.add_argument('--json',action='store_true',help='include the raw JSON block');a=p.parse_args();now=stamp(a.until) if a.until else datetime.now(timezone.utc);cutoff=stamp(a.since) if a.since else None
     if cutoff and cutoff>now:p.error('cutoff after report end')
     data=history(a.db,a.directory,now=now)
-    render(data,None if cutoff else 3,cutoff,{t:read_latest(a.directory,t,now) for t in CLANS})
+    latest={t:read_latest(a.directory,t,now) for t in CLANS}
+    archive=info=None
+    try:
+        archive=nw.extend(data,a.db,a.directory,CLAN_TAGS,now)
+        info={t:nw.streaks(archive['wars'],t,now,archive['complete'][t]) for t in CLANS}
+        # The extended scan covers a truncated selection when it finished.
+        covered={t+' observation selection truncated' for t in CLANS if archive['complete'][t]}
+        data=dict(data,warnings=[w for w in data['warnings'] if w not in covered]+archive['warnings'])
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        archive=info=None;print('WARNING: Extended war history unavailable; showing the standard three-war report.')
+    render(data,None if cutoff else 3,cutoff,latest,archive,info,now,a.json or info is None)
