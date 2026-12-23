@@ -464,60 +464,13 @@ def contribution_report(path, table, tag=None):
     with connect(path) as db:
         rows = db.execute(query, args).fetchall()
 
-    previous = None
-    previous_time = None
-
-    for row in rows:
-        raw = json.loads(row["raw_json"])
-
-        if isinstance(raw, dict):
-            raw = raw.get(
-                "items", raw.get(
-                    "memberList", raw.get("members", [])
-                )
-            )
-
-        current = {m["tag"]: m for m in raw}
-        observed = row["observed_at"]
-
-        if previous is not None:
-            print("\nInterval:", previous_time, "to", observed)
-
-            for player_tag, member in current.items():
-                if player_tag not in previous:
-                    print("JOINED:", member["name"], player_tag)
-                    continue
-
-                for field in (
-                    "donations", "donationsReceived"
-                ):
-                    a = previous[player_tag].get(field)
-                    b = member.get(field)
-
-                    if not isinstance(a, int) or not isinstance(b, int):
-                        continue
-
-                    if b > a:
-                        print(
-                            member["name"], player_tag,
-                            field, "+", b-a
-                        )
-                    elif b < a:
-                        print(
-                            member["name"], player_tag,
-                            field, "COUNTER DECREASE",
-                            a, "->", b
-                        )
-
-            for player_tag in previous.keys() - current.keys():
-                print(
-                    "LEFT:",
-                    previous[player_tag]["name"],
-                    player_tag
-                )
-
-        previous = current
-        previous_time = observed
+    import roster_totals
+    result = roster_totals.collect(
+        (row["observed_at"], json.loads(row["raw_json"])) for row in rows
+    )
+    roster_totals.show(result)
+    previous = result["latest"] if rows else None
+    previous_time = rows[-1]["observed_at"] if rows else None
 
     if previous is not None:
         print("\nLatest recorded roster:", previous_time)
@@ -551,7 +504,7 @@ def main():
     progression()
 
     print("\n===== CLAN PULSE =====")
-    print("Observed counter changes, not exact donation times.")
+    print("Observed totals, not exact donation times.")
     print("Decreases and new members are not counted as gains.")
 
     for tag, name, path in CLANS:

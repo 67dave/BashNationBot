@@ -476,47 +476,7 @@ def report(month):
 
                 ambiguous[tag] += 1
 
-        print("\n===== DAILY ACTIVITY =====")
-
-        ranked = sorted(
-            current,
-            key=lambda t: (
-                -len(days[t]),
-                current[t].get("name", "").casefold()
-            )
-        )
-
-        for tag in ranked:
-
-            active = sorted(days[tag])
-
-            longest = streak = 0
-            previous = None
-
-            for value in active:
-
-                day = date.fromisoformat(value)
-
-                if previous and day == previous + timedelta(days=1):
-                    streak += 1
-                else:
-                    streak = 1
-
-                longest = max(longest, streak)
-                previous = day
-
-            print(
-                current[tag]["name"],
-                "| Active days:", len(active),
-                "| Longest streak:", longest,
-                "| Uncertain intervals:", ambiguous[tag]
-            )
-
-            print(
-                "  Dates:",
-                ", ".join(active) or "None confirmed"
-            )
-
+        # Privacy: per-player active days stay on the private admin page.
         print("\n===== CURRENT DONATION LEADERS =====")
 
         for member in sorted(

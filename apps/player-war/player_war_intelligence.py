@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from collections import defaultdict
 from contextlib import closing
+import war_intelligence
 VERSION='1.2-family-stage'
 HOME='#YOURCLANTAG'
 FAMILY=(HOME,'#FAMILYCLAN_2','#FAMILYCLAN_3','#FAMILYCLAN_4')
@@ -67,7 +68,7 @@ def project(db,season,clan=HOME,player=None,name=None,deadline=None):
         for i,r in enumerate(db.execute(sql,args)):
             require(time.monotonic()<deadline,'source deadline'); require(i<MAX_ROWS,'source row limit'); total+=sum(len(x.encode()) for x in r if isinstance(x,str)); require(total<=MAX_SOURCE,'source byte limit'); out.append(r)
         return out
-    warnings=[]; groups=[]
+    warnings=[]; groups=[]; war_outcomes=[]
     for gid,obs,raw in read('SELECT group_id,observed_at,raw_json FROM family_groups WHERE substr(season,1,7)=?',(season,)):
         require(time.monotonic()<deadline,'source deadline'); g=json.loads(raw)
         if clan in [c['tag'] for c in g['clans']]: groups.append((gid,obs,g))
@@ -108,8 +109,13 @@ def project(db,season,clan=HOME,player=None,name=None,deadline=None):
                 dedicated=read('SELECT attack_order,attacker_tag,defender_tag,attacker_clan,stars,destruction,duration FROM cwl_attacks WHERE war_tag=?',(wid,))
                 canonical={a['order']:(a['attacker_tag'],a['defender_tag'],a['attacker_clan'],a['stars'],a['destruction'],a['duration']) for a in attacks}
                 require(all(canonical.get(row[0])==tuple(row[1:]) for row in dedicated),'dedicated attack archive conflict')
+                unified=war_intelligence.analyze(w,clan,war_type='CWL')
+                outcome=unified['outcome_intelligence']
+                triple_by_order={r['order']:r.get('triple_kind') for r in unified['timeline']}
                 best={}
                 for a in attacks:
+                    kind=triple_by_order.get(a['order'])
+                    a['triple_kind']=kind; a['first_clear_triple']=kind=='first_clear'; a['repeat_triple']=kind=='repeat'
                     d=a['defender_tag']; previous=best.get(d,0); a['new_stars']=max(0,a['stars']-previous); best[d]=max(previous,a['stars'])
                 idx=0 if sides[0]['tag']==clan else 1; enemy=sides[1-idx]
                 require(enemy['tag'] not in home_opponents,'repeated season opponent')
@@ -119,6 +125,7 @@ def project(db,season,clan=HOME,player=None,name=None,deadline=None):
                     off=[a for a in attacks if a['attacker_tag']==t]; defense=[a for a in attacks if a['defender_tag']==t]
                     players[t].append(dict(round=n,lineup_state='present',war_id=wid,war_type='CWL',opponent_tag=enemy['tag'],opponent_name=enemy.get('name'),source='family_wars',observed_at=observed.isoformat(),opportunities=1,attacks_used=len(off),missed_attacks=1-len(off),attacks=off,defenses=defense))
                 latest=max(latest,observed); valid.append(n); status='finalized_validated'
+                war_outcomes.append(dict(round=n,war_id=wid,opponent_tag=enemy['tag'],outcome_intelligence=outcome))
             except (ValueError,KeyError,TypeError,AttributeError) as e: warnings.append(f'Round {n}: {e}')
             rounds.append(dict(round=n,status=status))
         finalized=g.get('state')=='ended' and len(valid)==expected and expected==len(all_clans)-1
@@ -129,8 +136,8 @@ def project(db,season,clan=HOME,player=None,name=None,deadline=None):
     ambiguous=bool(name and len(selected)>1); results=[]
     for t in selected:
         rr=players[t]; aa=[a for r in rr for a in r['attacks']]; triples=sum(a['stars']==3 for a in aa)
-        results.append(dict(player_tag=t,observed_names=sorted(names[t]),lineup_appearances=len(rr),attack_opportunities=len(rr),attacks_used=len(aa),missed_attacks=len(rr)-len(aa),attack_stars=sum(a['stars'] for a in aa),net_new_stars=sum(a['new_stars'] for a in aa),higher_th_triples=sum(a['stars']==3 and a['attacker_th'] is not None and a['defender_th'] is not None and a['attacker_th']<a['defender_th'] for a in aa),defenses_received=sum(len(r['defenses']) for r in rr),triples=triples,triple_rate=triples/len(aa) if aa else None,average_destruction=sum(a['destruction'] for a in aa)/len(aa) if aa else None,perfect_full_season=(len(rr)==expected and triples==expected) if finalized else None,rounds=[next((r for r in rr if r['round']==entry['round']),dict(round=entry['round'],lineup_state='absent' if entry['status']=='finalized_validated' else 'unknown',opportunities=0 if entry['status']=='finalized_validated' else None,attacks_used=0 if entry['status']=='finalized_validated' else None,missed_attacks=0 if entry['status']=='finalized_validated' else None)) for entry in rounds]))
-    return dict(schema_version=1,engine_version=VERSION,visibility='PRIVATE_BACKEND',war_type='CWL',season=season,clan_tag=clan,generated_at=now.isoformat(),source_observed_at=latest.isoformat() if latest else None,coverage='COMPLETE' if finalized else 'PARTIAL' if valid else 'UNAVAILABLE',expected_wars=expected,validated_finalized_wars=len(valid),season_finalized=finalized,scoring_valid=bool(valid),warnings=warnings,rounds=rounds,match_status='AMBIGUOUS' if ambiguous else 'MATCHED' if results else 'NOT_FOUND_IN_VALIDATED_WARS',players=results)
+        results.append(dict(player_tag=t,observed_names=sorted(names[t]),lineup_appearances=len(rr),attack_opportunities=len(rr),attacks_used=len(aa),missed_attacks=len(rr)-len(aa),attack_stars=sum(a['stars'] for a in aa),net_new_stars=sum(a['new_stars'] for a in aa),higher_th_triples=sum(a['stars']==3 and a['attacker_th'] is not None and a['defender_th'] is not None and a['attacker_th']<a['defender_th'] for a in aa),defenses_received=sum(len(r['defenses']) for r in rr),triples=triples,first_clear_triples=sum(bool(a.get('first_clear_triple')) for a in aa),repeat_triples=sum(bool(a.get('repeat_triple')) for a in aa),unique_bases_cleared=len({a['defender_tag'] for a in aa if a['stars']==3}),triple_rate=triples/len(aa) if aa else None,average_destruction=sum(a['destruction'] for a in aa)/len(aa) if aa else None,perfect_full_season=(len(rr)==expected and triples==expected) if finalized else None,rounds=[next((r for r in rr if r['round']==entry['round']),dict(round=entry['round'],lineup_state='absent' if entry['status']=='finalized_validated' else 'unknown',opportunities=0 if entry['status']=='finalized_validated' else None,attacks_used=0 if entry['status']=='finalized_validated' else None,missed_attacks=0 if entry['status']=='finalized_validated' else None)) for entry in rounds]))
+    return dict(schema_version=1,engine_version=VERSION,visibility='PRIVATE_BACKEND',war_type='CWL',season=season,clan_tag=clan,generated_at=now.isoformat(),source_observed_at=latest.isoformat() if latest else None,coverage='COMPLETE' if finalized else 'PARTIAL' if valid else 'UNAVAILABLE',expected_wars=expected,validated_finalized_wars=len(valid),season_finalized=finalized,scoring_valid=bool(valid),warnings=warnings,rounds=rounds,match_status='AMBIGUOUS' if ambiguous else 'MATCHED' if results else 'NOT_FOUND_IN_VALIDATED_WARS',war_outcomes=war_outcomes,players=results)
 
 def main():
     p=argparse.ArgumentParser(); p.add_argument('--db',required=True); p.add_argument('--season',required=True); p.add_argument('--clan',default=HOME); p.add_argument('--player'); p.add_argument('--name'); a=p.parse_args()

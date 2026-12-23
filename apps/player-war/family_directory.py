@@ -78,6 +78,7 @@ def directory(db_path,clan,kind,season,archive_dir=ROOT/'regular_wars'):
                             roster_observed_name=n,lineup_appearances=h['lineup_appearances'] if h else None))
     return dict(schema_version=1,clan_tag=clan,war_type=kind,season=season,coverage=result['coverage'],
                 warnings=result['warnings'],validated_finalized_wars=result['validated_finalized_wars'],
+                war_outcomes=result.get('war_outcomes',[]),
                 players=players,**recent,**log_visibility(db_path,clan))
 
 def seasons(db_path,clan,kind,archive_dir=ROOT/'regular_wars'):

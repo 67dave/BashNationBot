@@ -1,5 +1,19 @@
 # Current status — 2026-12-13
 
+## December 23, 2026 — Core releases and activity privacy rule
+
+All installed December 23, 2026 by the operator after a passing production preview.
+
+- **Newsroom War Streaks v1.2:** `/opt/bnsn-player-war/regular_report.py`, `newsroom_wars.py`. Town Hall matchups, perfect-war and win streaks, player triple breakdown, play-by-play. Raw JSON only with `--json`.
+- **January CWL readiness v1.0:** `cwl_league_rules.py` accepts 2027-01 with December's slots; `cwl_assignments.py` records each clan's league every 5 minutes once its group is drawn; `cwl_qualification_events.py` starts each season clean and no longer needs all five clans.
+- **CWL Player Stats v1.0:** `cwl_player_export.py` writes `/var/lib/bnsn-cwl-players/` (player rows, season totals, admin-only rosters).
+- **War Streak Export v1.0:** `/opt/bnsn-player-war/war_streak_export.py` writes `war-streaks.json` in the same folder.
+- **War Status and Report Privacy v1.0:** War Outcome engine in `/opt/bnsn-player-war` only; `war_status.py` adds live WIN, LOSS or DRAW CERTAIN to the newsroom report; `roster_totals.py` removes activity times.
+
+**War Outcome is only partly installed.** Not changed: `ai_commentary.py`, `newsroom_editor.py`, `achievement_intelligence.py`, the root `war_intelligence.py` and the Competitive Event Ledger. The live AI gateway (`live_entry.py`) pins the SHA-256 of `ai_commentary.py`, `ai_global_settings.py` and `ai_model_config.py`; changing any of them without a matching gateway release stops AI articles.
+
+Next: readiness check January 1 to 3; War Outcome for AI facts with a gateway release; ledger part after January CWL; off-site backup; As-Aired upload; Discord separation; February CWL rules review.
+
 ## December 20, 2026 — First real As-Aired broadcast episode imported to canonical archive
 
 - First genuine reviewed schema-2 As-Aired bundle imported into the canonical broadcast archive: episode `BNSN_20261218_PERFECT_AGAIN` revision 1, title "TH15 Triples TH16 with RC Charge Dragons | BNSN Battlefield Report", YouTube publication `2026-12-18T01:34:43-08:00`, manifest SHA-256 `18d8dfcea66f643b7fe0254d36b3678c30aecb9597202a82974b8cc79cc71439`; `PUBLISHED`, `REVIEWED`, `PRIVATE_ONLY`, artifacts script `BNSN_20261218_Perfect_Again_Script_Draft1.9.md` and As-Aired PDF `BNSN_20261218_PERFECT_AGAIN_As-Aired_r1.pdf` present; `OPERATOR_ATTESTED_REFERENCE_ONLY` final master reference `BNSN_20261218_Perfect_Again_v4.mp4` SHA-256 `df8356c50c3cd980b889c9559565f0721765a39c9d3c7c8ec4e3dd00ba2a1bba`. Rehearsal against a temporary copy passed (`REAL_BUNDLE_REHEARSAL_PASS`) before live operator commit using the accepted stage archive CLI (SHA-256 matching installed `archive.py`); canonical DB integrity `ok`. Pre-import backup retained root-private at `/root/private-episode/backups/ledger.db.pre-episode-20261220T162349Z.bak`. PDF r1’s stale title/publication/master-hash text and unresolved player/clan tags remain recorded in manifest `unknowns`; no public PDF derivative release was approved.

@@ -405,60 +405,15 @@ def report():
         print("Increases are observed between snapshots.")
         print("Counter resets may affect historical totals.")
 
-        previous = None
-        previous_time = None
-
-        for row in db.execute("""
-            SELECT observed_at, raw_json
-            FROM special_roster_history
-            ORDER BY observed_at
-        """):
-            roster = json.loads(row["raw_json"])
-
-            current = {
-                m["tag"]: m for m in roster
-            }
-
-            if previous is not None:
-                print(
-                    "\nInterval:", previous_time,
-                    "to", row["observed_at"]
-                )
-
-                for tag, member in current.items():
-                    if tag not in previous:
-                        print("Joined roster:", member["name"])
-                        continue
-
-                    for field in (
-                        "donations", "donationsReceived"
-                    ):
-                        old = previous[tag].get(field)
-                        new = member.get(field)
-
-                        if old is None or new is None:
-                            continue
-
-                        if new > old:
-                            print(
-                                member["name"], tag,
-                                field, "+", new-old
-                            )
-
-                        elif new < old:
-                            print(
-                                member["name"], tag,
-                                field, "counter decreased"
-                            )
-
-                for tag in previous.keys() - current.keys():
-                    print(
-                        "Left roster:",
-                        previous[tag]["name"]
-                    )
-
-            previous = current
-            previous_time = row["observed_at"]
+        import roster_totals
+        roster_totals.show(roster_totals.collect(
+            (row["observed_at"], json.loads(row["raw_json"]))
+            for row in db.execute("""
+                SELECT observed_at, raw_json
+                FROM special_roster_history
+                ORDER BY observed_at
+            """)
+        ))
 
         print("\n===== COLLECTION HEALTH =====")
 

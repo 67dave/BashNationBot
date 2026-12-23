@@ -6,11 +6,12 @@ from contextlib import closing
 from player_war_intelligence import normalize_war,stamp,require,HOME,tag
 from war_intelligence import analyze
 
-def reconstruct(w,clan):
+def reconstruct(w,clan,*,observed_state=None,war_type=None):
     require(w.get('attacksPerMember')==2,'regular attack allowance not verified')
     sides,rosters,attacks=normalize_war(w,2)
     require(clan in [s['tag'] for s in sides],'clan absent')
-    result=analyze(w,clan)
+    analysis_war=dict(w,state=observed_state) if observed_state is not None else w
+    result=analyze(analysis_war,clan,war_type=war_type)
     require(result['score_verified'],'timeline score mismatch')
     scores=[0,0]; names={t:m.get('name',t) for r in rosters for t,m in r.items()}
     for a,row in zip(attacks,result['timeline']):

@@ -51,7 +51,11 @@ def in_period(w,cutoff):
     if cutoff is None:return True
     return stamp(w['end_time'])>=cutoff or (w.get('first_final_observed') is not None and stamp(w['first_final_observed'])>=cutoff)
 
-def newsroom_sections(archive,info,latest,cutoff,now):
+def newsroom_sections(archive,info,latest,cutoff,now,data_root=ROOT):
+    try:
+        import war_status
+        war_status.show(CLANS,{t:((latest or {}).get(t) or (None,None))[1::-1] if (latest or {}).get(t) else archive['newest'].get(t) for t in CLANS},data_root,now)
+    except (OSError,ValueError,KeyError,TypeError,AttributeError,ImportError):print('WARNING: Live war status unavailable.')
     print('===== TOWN HALL MATCHUPS =====')
     print('Rosters from the newest archived regular-war observation. A zero is shown only when that roster is complete.')
     for tag,name in CLANS.items():
@@ -76,7 +80,7 @@ def newsroom_sections(archive,info,latest,cutoff,now):
         except (ValueError,KeyError,TypeError,AttributeError):print('WARNING: Play-by-play unavailable for',name)
     print('===== END RECENT WAR PLAY-BY-PLAY =====')
 
-def render(data,limit=3,cutoff=None,latest=None,archive=None,info=None,now=None,include_json=True):
+def render(data,limit=3,cutoff=None,latest=None,archive=None,info=None,now=None,include_json=True,data_root=ROOT):
     print('===== AROUND THE FAMILY — WAR RESULTS & LATEST DEVELOPMENTS =====')
     print('Archived-only partial coverage; UTC. Historical context is not automatically new since broadcast. Exact attack times unknown.')
     if cutoff:print('Broadcast cutoff UTC:',cutoff.isoformat())
@@ -120,7 +124,7 @@ def render(data,limit=3,cutoff=None,latest=None,archive=None,info=None,now=None,
         for w in wars:
             if w['status']!='validated_final' and in_period(w,cutoff):print('UNVALIDATED WAR:',safe(w.get('state')),w['opponent_tag'],'| end UTC:',w['end_time'],'| observed UTC:',w.get('observed_at','unknown'),'| score:',w.get('score','unknown'),'|',safe(w.get('reason','not a validated final result')))
     print('===== END AROUND THE FAMILY SUMMARY =====')
-    if info:newsroom_sections(archive,info,latest,cutoff,now)
+    if info:newsroom_sections(archive,info,latest,cutoff,now,data_root)
     print('===== DETAILED REGULAR WAR INTELLIGENCE =====')
     if not include_json:
         print('Raw JSON omitted; the sections above carry the same wars. Run regular_report.py --json to include it.')
@@ -150,4 +154,4 @@ if __name__=='__main__':
         data=dict(data,warnings=[w for w in data['warnings'] if w not in covered]+archive['warnings'])
     except (OSError,ValueError,KeyError,TypeError,AttributeError):
         archive=info=None;print('WARNING: Extended war history unavailable; showing the standard three-war report.')
-    render(data,None if cutoff else 3,cutoff,latest,archive,info,now,a.json or info is None)
+    render(data,None if cutoff else 3,cutoff,latest,archive,info,now,a.json or info is None,Path(a.db).parent)

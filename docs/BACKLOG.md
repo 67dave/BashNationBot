@@ -1,5 +1,11 @@
 # Prioritized backlog
 
+## December 23, 2026 — Core releases and activity privacy rule
+
+**War Outcome is only partly installed.** Not changed: `ai_commentary.py`, `newsroom_editor.py`, `achievement_intelligence.py`, the root `war_intelligence.py` and the Competitive Event Ledger. The live AI gateway (`live_entry.py`) pins the SHA-256 of `ai_commentary.py`, `ai_global_settings.py` and `ai_model_config.py`; changing any of them without a matching gateway release stops AI articles.
+
+Next: readiness check January 1 to 3; War Outcome for AI facts with a gateway release; ledger part after January CWL; off-site backup; As-Aired upload; Discord separation; February CWL rules review.
+
 ## December 20, 2026 — First real As-Aired broadcast episode imported to canonical archive
 
 - First genuine reviewed schema-2 As-Aired bundle imported into the canonical broadcast archive: episode `BNSN_20261218_PERFECT_AGAIN` revision 1, title "TH15 Triples TH16 with RC Charge Dragons | BNSN Battlefield Report", YouTube publication `2026-12-18T01:34:43-08:00`, manifest SHA-256 `18d8dfcea66f643b7fe0254d36b3678c30aecb9597202a82974b8cc79cc71439`; `PUBLISHED`, `REVIEWED`, `PRIVATE_ONLY`, artifacts script `BNSN_20261218_Perfect_Again_Script_Draft1.9.md` and As-Aired PDF `BNSN_20261218_PERFECT_AGAIN_As-Aired_r1.pdf` present; `OPERATOR_ATTESTED_REFERENCE_ONLY` final master reference `BNSN_20261218_Perfect_Again_v4.mp4` SHA-256 `df8356c50c3cd980b889c9559565f0721765a39c9d3c7c8ec4e3dd00ba2a1bba`. Rehearsal against a temporary copy passed (`REAL_BUNDLE_REHEARSAL_PASS`) before live operator commit using the accepted stage archive CLI (SHA-256 matching installed `archive.py`); canonical DB integrity `ok`. Pre-import backup retained root-private at `/root/private-episode/backups/ledger.db.pre-episode-20261220T162349Z.bak`. PDF r1’s stale title/publication/master-hash text and unresolved player/clan tags remain recorded in manifest `unknowns`; no public PDF derivative release was approved.

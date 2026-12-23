@@ -426,89 +426,13 @@ def roster_changes(tag, name, path, table, start):
     with radar.connect(path) as db:
         rows = db.execute(query, args).fetchall()
 
-    previous = None
-    previous_time = None
-    intervals = 0
-
-    for row in rows:
-        raw = json.loads(row["raw_json"])
-
-        if isinstance(raw, dict):
-            raw = raw.get(
-                "items",
-                raw.get(
-                    "memberList",
-                    raw.get("members", [])
-                )
-            )
-
-        current = {m["tag"]: m for m in raw}
-        observed = row["observed_at"]
-
-        if (
-            previous is not None
-            and in_period(observed, start)
-        ):
-            intervals += 1
-
-            print(
-                "\nObservation interval:",
-                local(previous_time),
-                "to", local(observed)
-            )
-
-            if timestamp(previous_time) < start:
-                print(
-                    "CAUTION: Interval crosses report cutoff."
-                    " Changes cannot be assigned entirely"
-                    " to this reporting period."
-                )
-
-            for player_tag, member in current.items():
-                if player_tag not in previous:
-                    print(
-                        "JOINED:",
-                        member["name"], player_tag
-                    )
-                    continue
-
-                for field in (
-                    "donations",
-                    "donationsReceived"
-                ):
-                    old = previous[player_tag].get(field)
-                    new = member.get(field)
-
-                    if not isinstance(old, int):
-                        continue
-
-                    if not isinstance(new, int):
-                        continue
-
-                    if new > old:
-                        print(
-                            member["name"], player_tag,
-                            field, "+", new-old
-                        )
-
-                    elif new < old:
-                        print(
-                            member["name"], player_tag,
-                            field, "COUNTER DECREASE"
-                        )
-
-            for player_tag in previous.keys() - current.keys():
-                print(
-                    "LEFT:",
-                    previous[player_tag]["name"],
-                    player_tag
-                )
-
-        previous = current
-        previous_time = observed
-
-    if intervals == 0:
-        print("No new comparison intervals available.")
+    import roster_totals
+    roster_totals.show(roster_totals.collect(
+        ((row["observed_at"], json.loads(row["raw_json"])) for row in rows),
+        lambda observed: in_period(observed, start)
+    ))
+    print("The first comparison can include changes from before the cutoff.")
+    previous_time = rows[-1]["observed_at"] if rows else None
 
     if previous_time:
         print("Latest stored roster:", local(previous_time))
