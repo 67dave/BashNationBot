@@ -1,0 +1,2 @@
+3-58/5 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/cwl_players.lock /usr/bin/timeout 120s .venv/bin/python cwl_player_export.py --players >> data/cwl_players.log 2>&1
+23 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/cwl_rosters.lock /usr/bin/timeout 300s .venv/bin/python cwl_player_export.py --rosters >> data/cwl_players.log 2>&1

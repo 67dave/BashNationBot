@@ -5,7 +5,7 @@ so it changes only when what is preserved changes.
 
 ## Core and Discord
 
-- 101 Python modules from the production Core directory
+- 102 Python modules from the production Core directory
 - docs/, operations/, replay-center/, replay-export/
 
 ## Standalone applications
