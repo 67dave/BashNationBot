@@ -7,6 +7,7 @@ import discord
 import commentary
 import live_feed
 import battlefield_intelligence
+import war_messages
 
 EASTERN = ZoneInfo("America/New_York")
 
@@ -32,8 +33,11 @@ def analyze(war, kind, clan_tag):
     ):
         raise ValueError("Incomplete attack history")
 
-    outlook = battlefield_intelligence.outlook(
-        report, allowance, war["state"]
+    outlook = war_messages.tighten(
+        battlefield_intelligence.outlook(
+            report, allowance, war["state"]
+        ),
+        war, kind, clan_tag
     )
 
     return report, outlook, allowance
@@ -104,6 +108,12 @@ def build(war, kind, clan_tag, event="six-hour"):
         )
         color = 0xF59E0B
 
+    elif outlook["clinched"] == "draw":
+
+        title = "⚖️ HEADING FOR A DRAW"
+        narrative = ""
+        color = 0xF59E0B
+
     elif lead > 0:
 
         title = "⚔️ BASHNATION IS LEADING"
@@ -132,6 +142,11 @@ def build(war, kind, clan_tag, event="six-hour"):
             "Destruction percentage breaks a star tie."
         )
         color = 0xF59E0B
+
+    if not final and outlook.get("certain"):
+        narrative = safe(outlook["certain"][1])
+        if outlook["clinched"] == "theirs":
+            narrative += " Remaining attacks still matter for participation."
 
     if not final:
 
@@ -237,7 +252,8 @@ def build(war, kind, clan_tag, event="six-hour"):
 
     add(
         "🌟 Battlefield highlights",
-        f"Our team has earned {triples} triples.\n"
+        f"Our team has earned {triples} triples"
+        f"{war_messages.cleared_text(war, kind, clan_tag)}.\n"
         f"{holds} enemy attacks finished below three stars."
     )
 

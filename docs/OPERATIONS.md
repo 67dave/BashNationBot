@@ -1,4 +1,13 @@
 # Operations
+
+## December 24, 2026 — War Outcome everywhere, final CWL results, backups
+
+**Before changing a file in `/opt/bnsn-player-war` or `/opt/bash-nation-bot`:** some services compare their source files with a saved list, `/opt/bnsn-*/LIVE-*-SHA256`, and stop if one differs. The AI gateway pins `ai_commentary.py`, `ai_global_settings.py` and `ai_model_config.py` the same way. If a listed file must change, prove the service's output is the same, then refresh its list in the same release.
+
+**After every Core release** the operator runs `core-check.py` from the Mac. It is read-only and covers backups, website files, services, fingerprint lists and CWL.
+
+The server clock is UTC: the 4:00 AM backup is 11:00 PM Eastern in winter.
+
 Core root /opt/bash-nation-bot; .venv; runtime bashbot; bash-nation-bot.service. Website roots /opt/bnsn-online and /opt/bnsn-online-admin; Replay Center /opt/bnsn-replay-center. Inspect live units and cron before patching.
 
 Health: systemctl --failed --no-pager; systemctl status bash-nation-bot --no-pager; systemctl list-timers --all --no-pager; df -h /; free -h. Active unit does not prove successful application processing.

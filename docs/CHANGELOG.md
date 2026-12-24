@@ -1,5 +1,17 @@
 # Selected verified milestones
 
+## December 24, 2026 — War Outcome everywhere, final CWL results, backups
+
+Installed December 23 and 24, 2026 by the operator after passing production previews.
+
+- **Nightly Backup Coverage v1.0:** `bash-nation-backup` also saves regular-war history, the world database, CWL alerts and the competitive ledger. The scheduled run passed December 24.
+- **CWL Final Results v1.0:** `cwl_season_results.py` states promoted, stayed or relegated for every tracked clan, first in the full report. It works out a league Core missed, only when exactly one fits. Bash CWL's December is recorded as Crystal I, promoted to Master III.
+- **War Outcome Export v1.1:** `/opt/bnsn-player-war/war_outcome_export.py` writes `/var/lib/bnsn-cwl-players/war-outcomes.json` every 10 minutes. The engine now accepts CWL data, which has no `attacksPerMember` field.
+- **Archive Cleanup v1.1:** `bnsn_archive_prune.py` keeps the newest five full database copies and one a month.
+- **War Outcome Stories v1.0:** `newsroom_outcome.py` corrects repeat-triple wording and adds proven results to the stories behind Discord AI commentary.
+- **Leadership Summary Fix v1.0:** refreshed the fingerprint list described under Operations.
+- **War Messages v1.0:** `war_messages.py` puts the same proven facts in the Discord bot's war updates, briefings and `/war` commands.
+
 ## December 23, 2026 — Core releases and activity privacy rule
 
 All installed December 23, 2026 by the operator after a passing production preview.

@@ -6,6 +6,7 @@ import discord
 from discord import app_commands
 
 import war_intelligence as intelligence
+import war_messages
 
 GREEN = 0x39FF14
 log = logging.getLogger("war_intelligence_commands")
@@ -76,7 +77,7 @@ def build_analysis(report):
                 f"Score: **{team['score']}** stars\n"
                 f"Attacks used: {team['attacks']}\n"
                 f"Attacks remaining: {team['remaining']}\n"
-                f"Perfect attacks: {team['triples']}\n"
+                f"{war_messages.triples_line(report, key, team)}"
                 f"Triple rate: "
                 f"{metric(team['triple_rate'], '%')}\n"
                 f"Average stars: "
@@ -126,6 +127,12 @@ def attack_field(embed, attack, report):
         for event in attack["events"]
         if event in EVENT_LABELS
     ]
+
+    if attack["stars"] == 3 and attack["new_stars"] == 0:
+        events = [
+            "Triple on a cleared base" if e == "Perfect attack" else e
+            for e in events
+        ]
 
     stars = attack["stars"]
     new = attack["new_stars"]
@@ -274,7 +281,7 @@ def build_outlook(report):
 
         if report["score_verified"]:
 
-            ceiling = team["maximum_possible_stars"]
+            ceiling = war_messages.ceiling(report, key, team)
 
             value += (
                 f"Theoretical star ceiling: "
@@ -297,7 +304,12 @@ def build_outlook(report):
         own = report["own"]
         enemy = report["opponent"]
 
-        if (
+        proven = (report.get("facts") or {}).get("certain")
+
+        if proven:
+            outlook = f"🔒 **{safe(proven[0])}**\n{safe(proven[1])}"
+
+        elif (
             own["score"]
             > enemy["maximum_possible_stars"]
         ):
@@ -317,6 +329,9 @@ def build_outlook(report):
 
         else:
             outlook = (
+                "Still open: neither clan has "
+                "mathematically secured the result."
+                if report.get("facts") else
                 "A star-based victory has not been "
                 "mathematically secured."
             )
@@ -354,7 +369,8 @@ def register(group, clan_tag):
         try:
 
             report = await asyncio.to_thread(
-                intelligence.current_analysis,
+                war_messages.current,
+                intelligence,
                 clan_tag
             )
 

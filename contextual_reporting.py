@@ -4,6 +4,8 @@ import logging
 import discord
 import live_feed
 
+import war_messages
+
 log = logging.getLogger("contextual_reporting")
 
 
@@ -571,7 +573,8 @@ def build(embed, war, kind, clan_tag,
                 f"Attacks used: {a['used']}/"
                 f"{a['used'] + a['remaining']}\n"
                 f"Triples: {a['triples']} "
-                f"({metric(a['rate'], True)})\n"
+                f"({metric(a['rate'], True)})"
+                f"{war_messages.cleared(war, kind, clan_tag, 'own')}\n"
                 f"Average stars: {metric(a['average'])}\n\n"
                 f"**{enemy_name}**\n"
                 f"{enemy['stars']} stars | "
@@ -579,7 +582,8 @@ def build(embed, war, kind, clan_tag,
                 f"Attacks used: {b['used']}/"
                 f"{b['used'] + b['remaining']}\n"
                 f"Triples: {b['triples']} "
-                f"({metric(b['rate'], True)})\n"
+                f"({metric(b['rate'], True)})"
+                f"{war_messages.cleared(war, kind, clan_tag, 'opponent')}\n"
                 f"Average stars: {metric(b['average'])}"
             )
         )
@@ -606,6 +610,7 @@ def build(embed, war, kind, clan_tag,
             outlook = (
                 "Both clans are level on stars. "
                 "Destruction is the tiebreaker."
+                + war_messages.on_destruction(war, kind, clan_tag, safe)
             )
 
         if a["used"] == b["used"]:
@@ -709,8 +714,11 @@ def build(embed, war, kind, clan_tag,
                     "\n\n".join(lines)
                 )
 
-        outlook = battlefield.outlook(
-            report, allowance, war["state"]
+        outlook = war_messages.tighten(
+            battlefield.outlook(
+                report, allowance, war["state"]
+            ),
+            war, kind, clan_tag
         )
 
         ours = outlook["ours"]
@@ -722,7 +730,13 @@ def build(embed, war, kind, clan_tag,
             f"{enemy_name}: {theirs['ceiling']}"
         ]
 
-        if outlook["clinched"] == "ours":
+        if outlook.get("certain"):
+            lines.append(
+                f"\n🔒 **{safe(outlook['certain'][0])}**"
+                f"\n{safe(outlook['certain'][1])}"
+            )
+
+        elif outlook["clinched"] == "ours":
             lines.append(
                 "\n🔒 **Victory mathematically clinched!**"
                 "\nAwaiting the official result."

@@ -1,5 +1,11 @@
 # Prioritized backlog
 
+## December 24, 2026 — War Outcome everywhere, final CWL results, backups
+
+**War Outcome is live** in the reports, website files, Discord messages and AI commentary facts. This replaces the December 23 note: no AI gateway release was needed, because the gateway pins three AI files that did not change. The root `war_intelligence.py` is deliberately still the older engine; new code loads the engine in `/opt/bnsn-player-war`. The Competitive Event Ledger still uses its own copy.
+
+Next: `tools/core-check.py` on January 1 to 3; ledger War Outcome after January CWL; off-site backup (Infrastructure); As-Aired upload; Discord separation; February CWL rules review.
+
 ## December 23, 2026 — Core releases and activity privacy rule
 
 **War Outcome is only partly installed.** Not changed: `ai_commentary.py`, `newsroom_editor.py`, `achievement_intelligence.py`, the root `war_intelligence.py` and the Competitive Event Ledger. The live AI gateway (`live_entry.py`) pins the SHA-256 of `ai_commentary.py`, `ai_global_settings.py` and `ai_model_config.py`; changing any of them without a matching gateway release stops AI articles.
