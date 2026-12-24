@@ -26,6 +26,8 @@ section() {
     fi
 }
 
+section "CWL FINAL RESULTS" cwl_season_results.py
+
 section "NEWSROOM HEADLINES" newsroom.py
 
 section "BATTLE INTELLIGENCE" war_intelligence.py

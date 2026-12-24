@@ -332,7 +332,13 @@ def report():
 
             print(clan["clan_name"])
             print("Role:", item["role"])
-            print("League:", clan["league"])
+            print("League shown in the game now:", clan["league"])
+            try:
+                from cwl_season_results import lines_for
+                print("CWL FINAL RESULT:")
+                print("\n".join(lines_for(tag)) or "No CWL season on file.")
+            except Exception:
+                print("WARNING: CWL final result unavailable.")
 
             status = db.execute("""
                 SELECT * FROM family_checks

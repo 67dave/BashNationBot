@@ -59,6 +59,10 @@ SECTIONS = [
     ("APPROVED BNSN REPLAYS",
      "Approved entries from the bot replay library."),
 
+    ("CWL FINAL RESULTS",
+     "Each clan's finished season: promoted, stayed or relegated, "
+     "with the league before and after. Use this over any other section."),
+
     ("TRACKING HEALTH",
      "Collection timestamps and tracking success indicators."),
 

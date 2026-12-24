@@ -194,6 +194,17 @@ def record(db, clan, kind, previous, current, now):
     )
 
 
+def newly_proven(old, new):
+    """A clan whose league was missing may gain a proven one; nothing else may change."""
+    return bool(
+        old and new
+        and old.get("status") == "UNVERIFIED" and old.get("league") is None
+        and new.get("status") == "VERIFIED"
+        and all(old.get(k) == new.get(k)
+                for k in ("version", "season", "clan_tag", "group_size"))
+    )
+
+
 def verify_migration(db, data):
     """Private detection only for the explicitly migrated December baseline.
 
@@ -223,7 +234,10 @@ def verify_migration(db, data):
         migrated = json.loads(row[0])
         previous = json.loads(state[0])
         rules = clan.get("league_rules")
-        if not rules or rules != migrated.get("league_rules") or rules != previous.get("league_rules"):
+        if not rules or any(
+            rules != old and not newly_proven(old, rules)
+            for old in (migrated.get("league_rules"), previous.get("league_rules"))
+        ):
             raise ValueError("Rules evidence changed; explicit review required: " + tag)
         if (clan.get("source_evidence") or {}).get("group_id") != state[1]:
             raise ValueError("Group identity changed; explicit review required: " + tag)

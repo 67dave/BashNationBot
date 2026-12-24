@@ -460,6 +460,12 @@ def main():
     print("===== BNSN BROADCAST PERIOD INTELLIGENCE =====")
     print("Generated:", NOW.astimezone(EASTERN).isoformat())
 
+    try:
+        import cwl_season_results
+        print("\n" + cwl_season_results.render() + "\n")
+    except Exception:
+        print("WARNING: CWL final result unavailable.")
+
     if args.season:
         try:
             datetime.strptime(args.season, "%Y-%m")

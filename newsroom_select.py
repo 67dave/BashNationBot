@@ -244,6 +244,9 @@ def main():
     print("Live results are provisional.")
     print("Recognition candidates are not editorial selections.")
 
+    if args.cwl or args.league or args.family or args.special:
+        section("CWL FINAL RESULTS", "cwl_season_results.py")
+
     if args.cwl:
         section(
             "BATTLE INTELLIGENCE",

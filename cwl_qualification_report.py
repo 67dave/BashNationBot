@@ -55,6 +55,14 @@ def render(season=None):
             else "UNFINISHED"
         )
 
+        if c["season_finalized"]:
+            try:
+                from cwl_season_results import lines_for
+                for line in lines_for(c["clan_tag"], c["season"]):
+                    out("FINAL RESULT:", line.strip())
+            except Exception:
+                out("WARNING: CWL final result unavailable.")
+
         out("Finalized CWL stars:", c["finalized_points"])
         out("Live battle stars:", c["live_battle_stars"])
         out("Secured live bonus stars:", c["secured_live_bonus"])

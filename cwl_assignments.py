@@ -125,6 +125,9 @@ def main():
     now = datetime.now(timezone.utc)
     season = args.season or now.astimezone(ZoneInfo('America/New_York')).strftime('%Y-%m')
     counts = run(ROOT, season, now, args.dry_run)
+    # Safety net: a finished season whose league was never recorded.
+    import cwl_season_results
+    cwl_season_results.record_missing(args.dry_run)
     if args.dry_run:
         print('Season', season, counts)
     return 0
