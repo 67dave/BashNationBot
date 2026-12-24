@@ -1,0 +1,14 @@
+[Unit]
+Description=BNSN private CWL qualification event detection
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=bashbot
+Group=bashbot
+WorkingDirectory=/opt/bash-nation-bot
+ExecStart=/opt/bash-nation-bot/.venv/bin/python /opt/bash-nation-bot/cwl_qualification_events.py
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+TimeoutStartSec=120

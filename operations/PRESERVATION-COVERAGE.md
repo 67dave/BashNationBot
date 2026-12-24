@@ -5,7 +5,7 @@ so it changes only when what is preserved changes.
 
 ## Core and Discord
 
-- 104 Python modules from the production Core directory
+- 105 Python modules from the production Core directory
 - docs/, operations/, replay-center/, replay-export/
 
 ## Standalone applications
@@ -24,7 +24,7 @@ so it changes only when what is preserved changes.
 - release-sources/2026-12-18-upgrade: 7 files (from /root/bash-nation-github/approved-release-sources-20261218-upgrade-v1)
 - release-sources/2026-12-19-core: 163 files (from /root/bash-nation-github/approved-release-sources-20261219-core-v1)
 - release-sources/2026-12-19-live-ai: 15 files (from /root/bash-nation-github/approved-release-sources-20261219-live-ai-v1)
-- operations/core-services: 29 files (from /etc/systemd/system)
+- operations/core-services: 31 files (from /etc/systemd/system)
 
 ## Release source and deployment definitions
 

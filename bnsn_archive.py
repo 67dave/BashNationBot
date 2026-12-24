@@ -222,3 +222,10 @@ def preserve():
 
 if __name__ == "__main__":
     preserve()
+
+    # Old copies are removed only when the newest one holds all their history.
+    try:
+        import bnsn_archive_prune
+        bnsn_archive_prune.prune(OUTPUT)
+    except Exception as error:
+        print("Old copies not checked:", error)

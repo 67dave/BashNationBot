@@ -750,6 +750,19 @@ if preserve_apps:
         ("bnsn-atw-activation.socket", "apps/atw-activation"),
         ("bnsn-atw-activation@.service", "apps/atw-activation"),
     ]
+    # The CWL qualification event tracker (added December 23, 2026).
+    unit_sources += [
+        (name, "apps/core-collectors")
+        for name in ("bnsn-qualification-events.service",
+                     "bnsn-qualification-events.timer")
+        if (Path("/etc/systemd/system") / name).is_file()
+    ]
+    # Its extra settings, kept by systemd in folders beside those files.
+    unit_sources += [
+        (str(item.relative_to("/etc/systemd/system")), "apps/core-collectors")
+        for item in sorted(Path("/etc/systemd/system").glob(
+            "bnsn-qualification-events.*.d/*.conf"))
+    ]
     unit_count = 0
     for unit_name, repo_dir in unit_sources:
         source_path = Path("/etc/systemd/system") / unit_name
