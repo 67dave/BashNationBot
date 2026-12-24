@@ -371,6 +371,13 @@ def discover(war, kind, clan_tag):
             }
         )
 
+    # Proven results and bases cleared, from the shared war engine.
+    try:
+        import newsroom_outcome
+        stories = newsroom_outcome.improve(stories, war, kind, clan_tag)
+    except Exception as exc:
+        log.warning("War outcome stories skipped: %s", exc)
+
     return stories
 
 

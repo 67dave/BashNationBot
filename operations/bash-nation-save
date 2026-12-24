@@ -749,6 +749,7 @@ if preserve_apps:
         ("bnsn-atw-rc2@.service", "apps/atw-gateway"),
         ("bnsn-atw-activation.socket", "apps/atw-activation"),
         ("bnsn-atw-activation@.service", "apps/atw-activation"),
+        ("bash-nation-bot.service", "apps/core-collectors"),
     ]
     # The CWL qualification event tracker (added December 23, 2026).
     unit_sources += [
