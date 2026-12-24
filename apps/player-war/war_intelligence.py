@@ -175,6 +175,13 @@ def analyze(war, clan_tag, war_type=None):
     team_size = raw_team_size if team_size_valid else 0
 
     raw_allowance = war.get("attacksPerMember")
+    if (
+        raw_allowance is None
+        and war_type is not None
+        and resolved_war_type == "CWL"
+    ):
+        # The game leaves this field out of CWL wars: one attack each.
+        raw_allowance = 1
     expected_allowance = 1 if resolved_war_type == "CWL" else 2
     allowance_valid = (
         type(raw_allowance) is int
