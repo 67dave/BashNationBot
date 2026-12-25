@@ -123,6 +123,11 @@ backup_extra \
     "/var/lib/bnsn-competitive-ledger/shadow.db" \
     "$BASE/backups/competitive_ledger/shadow-$STAMP.db"
 
+# Permanent war numbers and IDs for notifications; they cannot be rebuilt.
+backup_extra \
+    "$BASE/data/war_alerts/alerts.db" \
+    "$BASE/backups/war_alerts/alerts-$STAMP.db"
+
 # The only full copy of the family clans' regular-war history is this folder of
 # JSON files, not a database.
 backup_regular_wars() {
@@ -178,7 +183,7 @@ for folder in family special featured records cwl_rules broadcast_archive; do
 done
 
 # These are kept for 30 days.
-for folder in qualification competitive_ledger; do
+for folder in qualification competitive_ledger war_alerts; do
     if [ -d "$BASE/backups/$folder" ]; then
         find "$BASE/backups/$folder" \
             -maxdepth 1 -type f -name '*.db' \

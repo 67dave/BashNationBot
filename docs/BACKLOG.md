@@ -1,5 +1,9 @@
 # Prioritized backlog
 
+## December 25, 2026 — Clan watch and war alerts
+
+Next: `core-check.py` on January 1 to 3; ledger War Outcome after January CWL; Discord separation after January CWL; raising the 40-clan limit; off-site backup (Infrastructure); February CWL rules review.
+
 ## December 24, 2026 — War Outcome everywhere, final CWL results, backups
 
 **War Outcome is live** in the reports, website files, Discord messages and AI commentary facts. This replaces the December 23 note: no AI gateway release was needed, because the gateway pins three AI files that did not change. The root `war_intelligence.py` is deliberately still the older engine; new code loads the engine in `/opt/bnsn-player-war`. The Competitive Event Ledger still uses its own copy.

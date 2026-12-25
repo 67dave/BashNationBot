@@ -1,5 +1,13 @@
 # Current status — 2026-12-13
 
+## December 25, 2026 — Clan watch and war alerts
+
+- **Clan Watch and War Alerts v1.0:** in `/opt/bnsn-player-war`. `clan_watch_export.py` writes `clan-watch.json` every 10 minutes: regular wars and current rosters for followed clans outside the family, from data `world_collector.py` already saves. `war_alerts_export.py` writes `war-alerts.json` every 2 minutes: war states, message times and permanent war numbers for a future notification sender. Nothing is sent.
+- War numbers are kept in `data/war_alerts/alerts.db`, which cannot be rebuilt. The nightly backup includes it.
+- Neither file has join or leave history, donations or activity times.
+
+Next: `core-check.py` on January 1 to 3; ledger War Outcome after January CWL; Discord separation after January CWL; raising the 40-clan limit; off-site backup (Infrastructure); February CWL rules review.
+
 ## December 24, 2026 — War Outcome everywhere, final CWL results, backups
 
 Installed December 23 and 24, 2026 by the operator after passing production previews.

@@ -1,0 +1,1 @@
+*/2 * * * * bashbot cd /opt/bnsn-player-war && /usr/bin/flock -n /opt/bash-nation-bot/data/war_alerts.lock /usr/bin/timeout 60s /opt/bash-nation-bot/.venv/bin/python -B war_alerts_export.py >> /opt/bash-nation-bot/data/war_alerts.log 2>&1
