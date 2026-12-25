@@ -87,7 +87,7 @@ def beaten_by_perfection(w):
 
 
 def run(wars, test):
-    """(current, longest, current run reaches the oldest war)."""
+    """(current, longest, current run reaches the oldest war, longest run does)."""
     lengths, n = [], 0
     for w in wars:
         if test(w):
@@ -95,7 +95,7 @@ def run(wars, test):
         else:
             lengths.append(n); n = 0
     lengths.append(n)
-    return lengths[0], max(lengths), len(lengths) == 1 and n > 0
+    return lengths[0], max(lengths), len(lengths) == 1 and n > 0, n > 0 and n == max(lengths)
 
 
 def damage(value):
@@ -142,8 +142,8 @@ def clan_section(name, tag, wars, opponents, now):
             ('last 30 days', [w for w in solid if now - w['end'] <= timedelta(days=30)]),
             ('last 90 days', [w for w in solid if now - w['end'] <= timedelta(days=90)]), (f'since {since}', solid))))
     for label, test in (('WIN STREAK', lambda w: w['result'] == 'WIN'), ('UNBEATEN STREAK', lambda w: w['result'] != 'LOSS'), ('PERFECT-WAR STREAK', perfect)):
-        current, longest, edge = run(solid, test)
-        print(f"{label}: {'at least ' if edge else ''}{current} now | longest since {since}: {longest}")
+        current, longest, edge, longest_edge = run(solid, test)
+        print(f"{label}: {'at least ' if edge else ''}{current} now | longest since {since}: {'at least ' if longest_edge else ''}{longest}")
     full = [w for w in solid if perfect(w)]
     print(f'PERFECT WARS: {len(full)} of {len(solid)} | record in them {record(full)}')
     stars, available = sum(w['us'] for w in solid), sum(3 * w['size'] for w in solid)

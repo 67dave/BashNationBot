@@ -1,0 +1,1 @@
+0,2-5,7-10,12-15,17-20,22-25,27-30,32-35,37-40,42-45,47-50,52-55,57-59 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -w 20 data/regular_wars/collector.lock /usr/bin/timeout 30s .venv/bin/python -B regular_final_capture.py >> data/regular_wars/final_capture.log 2>&1

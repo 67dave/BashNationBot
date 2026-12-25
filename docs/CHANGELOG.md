@@ -1,5 +1,13 @@
 # Selected verified milestones
 
+## December 25, 2026 — Room for more clans
+
+- **Room for More Clans v1.0:** the followed-clan limit is 60 (was 40). `world_archive.py` moves world-collector records older than 3 days into `data/world_collection/archive.db`, compressed and checked, once a day. `world.db` keeps each clan's first and newest record. `--restore` reverses it. The nightly backup includes the archive.
+
+## December 25, 2026 — Final score capture
+
+- **Final Score Capture v1.0:** `regular_final_capture.py` checks every minute for the final score of a family clan's regular war that just ended, until it is saved. It also copies a recent home-clan final that only the home collector saved into `data/regular_wars/observations`, which the website's `last_regular_wars` reads.
+
 ## December 25, 2026 — War history in the newsroom download
 
 - **War History v1.0:** `war_history_report.py` adds REGULAR WAR HISTORY to `bnsn-export`: each family clan's record, streaks, losses and past meetings, from `data/war_results/results.db` and newer verified finals. Records run from the start of the unbroken history, never all-time. Read-only.

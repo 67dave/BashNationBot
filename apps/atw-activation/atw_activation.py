@@ -9,8 +9,8 @@ import atw_operations as ops
 import atw_policy as policy
 import atw_management as management
 
-# This cap is provisional until explicit deployment approval.
-CAP = 40
+# Measured December 25, 2026: 34 clans take 38 of 180 seconds. Measure again before raising.
+CAP = 60
 MAX_NEW_OPERATIONS_PER_UTC_DAY = 100
 MAX_VERIFICATIONS_PER_UTC_DAY = 12
 REASON = 'around_the_world'

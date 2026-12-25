@@ -133,6 +133,11 @@ backup_extra \
     "$BASE/data/war_results/results.db" \
     "$BASE/backups/war_results/results-$STAMP.db"
 
+# Older world-collector history, compressed. world.db no longer holds these records.
+backup_extra \
+    "$BASE/data/world_collection/archive.db" \
+    "$BASE/backups/world_archive/archive-$STAMP.db"
+
 # The only full copy of the family clans' regular-war history is this folder of
 # JSON files, not a database.
 backup_regular_wars() {
@@ -203,7 +208,7 @@ if [ -d "$BASE/backups/war_results" ]; then
 fi
 
 # These are larger, and each new copy includes the older history: 7 days.
-for folder in world regular_wars; do
+for folder in world world_archive regular_wars; do
     if [ -d "$BASE/backups/$folder" ]; then
         find "$BASE/backups/$folder" \
             -maxdepth 1 -type f \( -name '*.db' -o -name '*.tar.gz' \) \

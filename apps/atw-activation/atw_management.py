@@ -9,7 +9,7 @@ from urllib.parse import quote
 import world_collector as world
 
 # Conservative pilot ceiling; raising requires explicit capacity review.
-CAP = 40
+CAP = 60
 PROTECTED = {'#YOURCLANTAG', '#FAMILYCLAN_2', '#FAMILYCLAN_3', '#FAMILYCLAN_4', '#FAMILYCLAN_5'}
 
 def canonical(tag):

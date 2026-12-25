@@ -1,5 +1,13 @@
 # Operations
 
+## December 25, 2026 — Room for more clans
+
+- **Room for More Clans v1.0:** the followed-clan limit is 60 (was 40). `world_archive.py` moves world-collector records older than 3 days into `data/world_collection/archive.db`, compressed and checked, once a day. `world.db` keeps each clan's first and newest record. `--restore` reverses it. The nightly backup includes the archive.
+
+## December 25, 2026 — Final score capture
+
+- **Final Score Capture v1.0:** `regular_final_capture.py` checks every minute for the final score of a family clan's regular war that just ended, until it is saved. It also copies a recent home-clan final that only the home collector saved into `data/regular_wars/observations`, which the website's `last_regular_wars` reads.
+
 ## December 24, 2026 — War Outcome everywhere, final CWL results, backups
 
 **Before changing a file in `/opt/bnsn-player-war` or `/opt/bash-nation-bot`:** some services compare their source files with a saved list, `/opt/bnsn-*/LIVE-*-SHA256`, and stop if one differs. The AI gateway pins `ai_commentary.py`, `ai_global_settings.py` and `ai_model_config.py` the same way. If a listed file must change, prove the service's output is the same, then refresh its list in the same release.
