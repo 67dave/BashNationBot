@@ -1,5 +1,9 @@
 # Selected verified milestones
 
+## December 25, 2026 — War history for the website
+
+- **War History for the Website v1.0:** `war_history_export.py` writes `/var/lib/bnsn-cwl-players/war-history.json` every 10 minutes: regular-war records, streaks and results for followed clans with public war logs, from the same code as the newsroom's REGULAR WAR HISTORY. Scores only. Records are never all-time.
+
 ## December 25, 2026 — Two weeks of play-by-play
 
 - **Two Weeks of Play-by-Play v1.0:** the full newsroom report has play-by-play for every family regular war from the last 14 days, at least three and at most ten per clan. Period reports are unchanged.
