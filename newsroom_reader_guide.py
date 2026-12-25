@@ -63,6 +63,11 @@ SECTIONS = [
      "Each clan's finished season: promoted, stayed or relegated, "
      "with the league before and after. Use this over any other section."),
 
+    ("REGULAR WAR HISTORY",
+     "Each family clan's win-loss-draw record, streaks, losses and past "
+     "meetings with its current opponent. Scores only, no player detail. "
+     "Quote records with the start date shown; they are not all-time."),
+
     ("TRACKING HEALTH",
      "Collection timestamps and tracking success indicators."),
 

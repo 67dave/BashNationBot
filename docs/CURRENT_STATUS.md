@@ -1,5 +1,9 @@
 # Current status — 2026-12-13
 
+## December 25, 2026 — War history in the newsroom download
+
+- **War History v1.0:** `war_history_report.py` adds REGULAR WAR HISTORY to `bnsn-export`: each family clan's record, streaks, losses and past meetings, from `data/war_results/results.db` and newer verified finals. Records run from the start of the unbroken history, never all-time. Read-only.
+
 ## December 25, 2026 — Past war results
 
 - **Past War Results v1.0:** `war_results.py` saves win, loss or draw and the score of past wars for every followed clan with a public war log, in `data/war_results/results.db`, once a day. Score only: no player detail, and never used for player stats. BashNation wars the game no longer returns come from 48 screenshot rows read on December 25, marked `GAME_SCREENSHOT`. CWL appears as one total per season and is not counted in a record. The nightly backup includes the database.

@@ -1,5 +1,9 @@
 # Integration interfaces
 
+## December 25, 2026 — War history in the newsroom download
+
+- **War History v1.0:** `war_history_report.py` adds REGULAR WAR HISTORY to `bnsn-export`: each family clan's record, streaks, losses and past meetings, from `data/war_results/results.db` and newer verified finals. Records run from the start of the unbroken history, never all-time. Read-only.
+
 ## December 25, 2026 — Clan watch and war alerts
 
 - **Clan Watch and War Alerts v1.0:** in `/opt/bnsn-player-war`. `clan_watch_export.py` writes `clan-watch.json` every 10 minutes: regular wars and current rosters for followed clans outside the family, from data `world_collector.py` already saves. `war_alerts_export.py` writes `war-alerts.json` every 2 minutes: war states, message times and permanent war numbers for a future notification sender. Nothing is sent.

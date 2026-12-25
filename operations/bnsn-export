@@ -28,6 +28,8 @@ section() {
 
 section "CWL FINAL RESULTS" cwl_season_results.py
 
+section "REGULAR WAR HISTORY" war_history_report.py
+
 section "NEWSROOM HEADLINES" newsroom.py
 
 section "BATTLE INTELLIGENCE" war_intelligence.py
