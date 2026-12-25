@@ -1,5 +1,9 @@
 # Integration interfaces
 
+## December 25, 2026 — Follow CWL opponents
+
+- **Follow CWL Opponents v1.0:** `cwl_opponent_follow.py` adds each new season's opponents to the world collector every hour, from the saved league groups. The followed-clan limit is 80, with 10 places kept for clans members add. From February the oldest season's opponents make room, only when the website has written `/var/lib/bnsn-followed-clans/followed-clans.json` within 48 hours, and never a clan a member follows or asked for. The activation service accepts past opponents of any season.
+
 ## December 25, 2026 — War history in the newsroom download
 
 - **War History v1.0:** `war_history_report.py` adds REGULAR WAR HISTORY to `bnsn-export`: each family clan's record, streaks, losses and past meetings, from `data/war_results/results.db` and newer verified finals. Records run from the start of the unbroken history, never all-time. Read-only.

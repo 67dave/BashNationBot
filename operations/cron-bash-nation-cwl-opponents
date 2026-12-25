@@ -1,0 +1,1 @@
+25 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -w 120 data/world_collection/collector.lock /usr/bin/timeout 60s .venv/bin/python -B cwl_opponent_follow.py >> data/world_collection/opponents.log 2>&1

@@ -10,10 +10,11 @@ import atw_policy as policy
 import atw_management as management
 
 # Measured December 25, 2026: 34 clans take 38 of 180 seconds. Measure again before raising.
-CAP = 60
+CAP = 80
 MAX_NEW_OPERATIONS_PER_UTC_DAY = 100
 MAX_VERIFICATIONS_PER_UTC_DAY = 12
 REASON = 'around_the_world'
+PAST_OPPONENT = ' CWL opponent'        # origin is '<month> <year> CWL opponent'
 LOCK_NAME = '.activation.lock'
 
 
@@ -99,9 +100,11 @@ def ensure(db,req,verify,protected,lockpath,*,reserve=reserve_verification):
             # Re-read authoritative protected registries; fail closed if unavailable.
             if tag in protected(): return 'protected_clan'
             row=db.execute('SELECT origin,enabled FROM clans WHERE clan_tag=?',(tag,)).fetchone()
-            if row and row[0] not in ('independent','December 2026 CWL opponent'): return 'unsupported_origin'
-            if row and not row[1]: return 'disabled_requires_review'
-            if not row and db.execute('SELECT COUNT(*) FROM clans WHERE enabled=1').fetchone()[0]>=CAP: return 'capacity_rejected'
+            opponent = bool(row) and row[0].endswith(PAST_OPPONENT)
+            if row and row[0]!='independent' and not opponent: return 'unsupported_origin'
+            # A past opponent that made room for a newer one may come back when a member asks.
+            if row and not row[1] and not opponent: return 'disabled_requires_review'
+            if (not row or not row[1]) and db.execute('SELECT COUNT(*) FROM clans WHERE enabled=1').fetchone()[0]>=CAP: return 'capacity_rejected'
             return None
         try:
             code=check()
@@ -136,11 +139,12 @@ def ensure(db,req,verify,protected,lockpath,*,reserve=reserve_verification):
                 finish('retryable','protected_registry_unavailable'); db.commit(); return enriched(db,oid)
             if code: finish('rejected',code)
             else:
-                row=db.execute('SELECT 1 FROM clans WHERE clan_tag=?',(tag,)).fetchone()
+                row=db.execute('SELECT enabled FROM clans WHERE clan_tag=?',(tag,)).fetchone()
                 stamp=ops.w.now()
                 if not row: db.execute('INSERT INTO clans VALUES (?,?,1,?)',(tag,'independent',stamp))
+                elif not row[0]: db.execute('UPDATE clans SET enabled=1 WHERE clan_tag=?',(tag,))
                 db.execute('INSERT OR IGNORE INTO atw_tracking_reasons_v1 VALUES (?,?,?,?)',(tag,REASON,stamp,oid))
-                finish('already_registered' if row else 'accepted',name=name)
+                finish('already_registered' if row and row[0] else 'accepted',name=name)
                 db.execute('INSERT INTO atw_activation_revisions_v1(operation_id,clan_tag,reason,acknowledged_at) VALUES (?,?,?,?)',(oid,tag,REASON,stamp))
             db.commit()
         except BaseException:

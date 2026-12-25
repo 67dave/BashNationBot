@@ -64,7 +64,7 @@ def status(db,tag,now=None):
 def dispatch(db,req,*,activation=None,operation_lookup=None):
     op=req['operation']
     if op=='list_registry':
-        tags=db.execute('SELECT clan_tag FROM clans ORDER BY clan_tag LIMIT 101').fetchall()
+        tags=db.execute('SELECT clan_tag FROM clans WHERE enabled=1 ORDER BY clan_tag LIMIT 101').fetchall()
         if len(tags)>100: return fail('registry_bound_exceeded')
         data=[status(db,t[0]) for t in tags]
     elif op=='registry_status': data=status(db,req['clan_tag'])
