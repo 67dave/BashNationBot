@@ -128,6 +128,11 @@ backup_extra \
     "$BASE/data/war_alerts/alerts.db" \
     "$BASE/backups/war_alerts/alerts-$STAMP.db"
 
+# Score-only results of past wars. The game drops old entries, so these cannot all be pulled again.
+backup_extra \
+    "$BASE/data/war_results/results.db" \
+    "$BASE/backups/war_results/results-$STAMP.db"
+
 # The only full copy of the family clans' regular-war history is this folder of
 # JSON files, not a database.
 backup_regular_wars() {
@@ -190,6 +195,12 @@ for folder in qualification competitive_ledger war_alerts; do
             -mtime +30 -print -delete
     fi
 done
+
+if [ -d "$BASE/backups/war_results" ]; then
+    find "$BASE/backups/war_results" \
+        -maxdepth 1 -type f -name '*.db' \
+        -mtime +30 -print -delete
+fi
 
 # These are larger, and each new copy includes the older history: 7 days.
 for folder in world regular_wars; do

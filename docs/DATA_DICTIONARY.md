@@ -1,4 +1,9 @@
 # Data dictionary
+
+## December 25, 2026 — Past war results
+
+- **Past War Results v1.0:** `war_results.py` saves win, loss or draw and the score of past wars for every followed clan with a public war log, in `data/war_results/results.db`, once a day. Score only: no player detail, and never used for player stats. BashNation wars the game no longer returns come from 48 screenshot rows read on December 25, marked `GAME_SCREENSHOT`. CWL appears as one total per season and is not counted in a record. The nightly backup includes the database.
+
 ## Durable stores (relative to Core)
 | Path | Purpose |
 |---|---|

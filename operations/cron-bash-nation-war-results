@@ -1,0 +1,1 @@
+37 9 * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/war_results.lock /usr/bin/timeout 600s .venv/bin/python -B war_results.py >> data/war_results.log 2>&1

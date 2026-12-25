@@ -1,5 +1,9 @@
 # Selected verified milestones
 
+## December 25, 2026 — Past war results
+
+- **Past War Results v1.0:** `war_results.py` saves win, loss or draw and the score of past wars for every followed clan with a public war log, in `data/war_results/results.db`, once a day. Score only: no player detail, and never used for player stats. BashNation wars the game no longer returns come from 48 screenshot rows read on December 25, marked `GAME_SCREENSHOT`. CWL appears as one total per season and is not counted in a record. The nightly backup includes the database.
+
 ## December 25, 2026 — Clan watch and war alerts
 
 - **Clan Watch and War Alerts v1.0:** in `/opt/bnsn-player-war`. `clan_watch_export.py` writes `clan-watch.json` every 10 minutes: regular wars and current rosters for followed clans outside the family, from data `world_collector.py` already saves. `war_alerts_export.py` writes `war-alerts.json` every 2 minutes: war states, message times and permanent war numbers for a future notification sender. Nothing is sent.
