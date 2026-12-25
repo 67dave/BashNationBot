@@ -1,5 +1,11 @@
 # Integration interfaces
 
+## December 25, 2026 — Two weeks of play-by-play
+
+- **Two Weeks of Play-by-Play v1.0:** the full newsroom report has play-by-play for every family regular war from the last 14 days, at least three and at most ten per clan. Period reports are unchanged.
+
+**Report section titles are a contract with the website,** which cuts story packages from the full report. Tell the Website chat before renaming: `CWL FINAL RESULTS`, `REGULAR WAR HISTORY`, `PERFECT-WAR STREAK BREAKDOWN`, `AROUND THE FAMILY — WAR RESULTS & LATEST DEVELOPMENTS`, `RECENT WAR PLAY-BY-PLAY`, and the per-clan CWL blocks in `BNSN STORY RADAR`.
+
 ## December 25, 2026 — Follow CWL opponents
 
 - **Follow CWL Opponents v1.0:** `cwl_opponent_follow.py` adds each new season's opponents to the world collector every hour, from the saved league groups. The followed-clan limit is 80, with 10 places kept for clans members add. From February the oldest season's opponents make room, only when the website has written `/var/lib/bnsn-followed-clans/followed-clans.json` within 48 hours, and never a clan a member follows or asked for. The activation service accepts past opponents of any season.

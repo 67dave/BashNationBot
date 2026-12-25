@@ -72,7 +72,8 @@ def newsroom_sections(archive,info,latest,cutoff,now,data_root=ROOT):
         except (ValueError,KeyError,TypeError,AttributeError):print('WARNING: Streak breakdown withheld for',name,'- attack evidence did not reconcile.')
     print('===== END PERFECT-WAR STREAK BREAKDOWN =====')
     print('===== RECENT WAR PLAY-BY-PLAY =====')
-    print(f'Latest {nw.BASE_DETAIL_WARS} validated wars per clan, extended to cover a current perfect-war or win streak (up to {nw.MAX_DETAIL_WARS}).')
+    window='' if cutoff else f'every war from the last {nw.DETAIL_DAYS} days and '
+    print(f'Latest {nw.BASE_DETAIL_WARS} validated wars per clan, extended to cover {window}a current perfect-war or win streak (up to {nw.MAX_DETAIL_WARS}). Regular wars only.')
     for tag,name in CLANS.items():
         try:
             extra=[w for w in info[tag]['finals'] if cutoff and in_period(w,cutoff)]
@@ -148,7 +149,7 @@ if __name__=='__main__':
     archive=info=None
     try:
         archive=nw.extend(data,a.db,a.directory,CLAN_TAGS,now)
-        info={t:nw.streaks(archive['wars'],t,now,archive['complete'][t]) for t in CLANS}
+        info={t:nw.streaks(archive['wars'],t,now,archive['complete'][t],0 if cutoff else nw.DETAIL_DAYS) for t in CLANS}
         # The extended scan covers a truncated selection when it finished.
         covered={t+' observation selection truncated' for t in CLANS if archive['complete'][t]}
         data=dict(data,warnings=[w for w in data['warnings'] if w not in covered]+archive['warnings'])

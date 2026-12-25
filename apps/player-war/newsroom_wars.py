@@ -23,6 +23,7 @@ MAX_FILES_PER_CLAN = 6000
 MAX_WARS_PER_CLAN = 40
 SECONDS_PER_CLAN = 2.0
 BASE_DETAIL_WARS = 3      # play-by-play for at least this many wars
+DETAIL_DAYS = 14          # and for every war that ended this recently, in the full report
 MAX_DETAIL_WARS = 10      # ceiling when a streak extends the window
 SUMMARY_WARS = 10         # results listed per clan
 GAP_HOURS = 96            # gaps longer than this are called out
@@ -217,7 +218,7 @@ def perfect(row):
     return own['score'] == 3 * (own['attack_allowance'] // 2)
 
 
-def streaks(wars, clan, now, complete):
+def streaks(wars, clan, now, complete, days=0):
     """Current consecutive perfect-war and win counts, newest war backwards.
 
     Perfect means every opposing base was tripled, whatever the result, so a
@@ -258,9 +259,10 @@ def streaks(wars, clan, now, complete):
     if not complete:
         notes.append('Archive scan reached a safety limit; older wars may exist.')
     finals = [r for r in finished if r['status'] == 'validated_final']
-    wanted = max(BASE_DETAIL_WARS, out['perfect']['count'], out['win']['count'])
+    recent = sum(now - stamp(r['end_time']) <= timedelta(days=days) for r in finals)
+    wanted = max(BASE_DETAIL_WARS, recent, out['perfect']['count'], out['win']['count'])
     if wanted > MAX_DETAIL_WARS:
-        notes.append(f'Play-by-play is limited to the latest {MAX_DETAIL_WARS} wars of the streak.')
+        notes.append(f'Play-by-play is limited to the latest {MAX_DETAIL_WARS} wars.')
     return dict(perfect=out['perfect'], win=out['win'], notes=notes, finals=finals,
                 detail=finals[:min(wanted, MAX_DETAIL_WARS)])
 
