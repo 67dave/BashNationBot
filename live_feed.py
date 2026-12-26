@@ -1,18 +1,15 @@
 import exceptional_events
 import json
 import logging
-import sqlite3
 
-from pathlib import Path
 from datetime import datetime, timezone
 
 import discord
 from discord.ext import tasks
 from discord import app_commands
 
+import bot_store
 import commentary
-
-DB = Path(__file__).resolve().parent / "data" / "clan.db"
 
 log = logging.getLogger("live_feed")
 
@@ -26,7 +23,7 @@ def now():
 
 
 def connect():
-    return sqlite3.connect(DB, timeout=10)
+    return bot_store.connect(timeout=10, core=True)
 
 
 def initialize():
@@ -452,7 +449,7 @@ async def publish(bot, clan_tag):
         wars = db.execute("""
             SELECT war_id, raw_json,
                    war_type, updated_at
-            FROM wars
+            FROM core.wars
             WHERE state IN ('inWar', 'warEnded')
         """).fetchall()
 

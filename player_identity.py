@@ -1,17 +1,16 @@
 import sqlite3
 import json
-from pathlib import Path
 from datetime import datetime, timezone
 
-DB_PATH = Path(__file__).resolve().parent / "data/clan.db"
+import bot_store
 
 
 def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def connect():
-    db = sqlite3.connect(DB_PATH, timeout=15)
+def connect(core=False):
+    db = bot_store.connect(timeout=15, core=core)
     db.row_factory = sqlite3.Row
     return db
 
@@ -75,10 +74,10 @@ def initialize():
 
 
 def roster(clan_tag):
-    with connect() as db:
+    with connect(core=True) as db:
         row = db.execute("""
             SELECT raw_json
-            FROM clan_roster_history
+            FROM core.clan_roster_history
             WHERE clan_tag = ?
             ORDER BY observed_at DESC
             LIMIT 1

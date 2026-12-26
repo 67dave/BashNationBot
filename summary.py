@@ -4,14 +4,14 @@ import random
 from datetime import datetime, timezone
 
 import discord
-import tracking
+import bot_store
 import commentary
 
 log = logging.getLogger("summary")
 
 
 def initialize():
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS summary_channels (
                 guild_id TEXT PRIMARY KEY,
@@ -29,7 +29,7 @@ def initialize():
 
 
 def configure(guild_id, channel_id):
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         db.execute("""
             INSERT OR REPLACE INTO summary_channels
             VALUES (?, ?)
@@ -37,7 +37,7 @@ def configure(guild_id, channel_id):
 
 
 def disable(guild_id):
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         db.execute("""
             DELETE FROM summary_channels
             WHERE guild_id = ?
@@ -45,7 +45,7 @@ def disable(guild_id):
 
 
 def configured_channel(guild_id):
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         row = db.execute("""
             SELECT channel_id FROM summary_channels
             WHERE guild_id = ?
@@ -235,7 +235,7 @@ async def publish(bot, clan_tag):
 
     now = datetime.now(timezone.utc)
 
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
 
         channels = db.execute("""
             SELECT guild_id, channel_id
@@ -245,7 +245,7 @@ async def publish(bot, clan_tag):
         rows = db.execute("""
             SELECT war_id, raw_json,
                    war_type, updated_at
-            FROM wars
+            FROM core.wars
             WHERE state IN ('inWar', 'warEnded')
         """).fetchall()
 
@@ -329,7 +329,7 @@ async def publish(bot, clan_tag):
 
                 for event in events:
 
-                    with tracking.connect() as db:
+                    with bot_store.connect(core=True) as db:
 
                         sent = db.execute("""
                             SELECT 1
@@ -388,7 +388,7 @@ async def publish(bot, clan_tag):
 
                         continue
 
-                    with tracking.connect() as db:
+                    with bot_store.connect(core=True) as db:
 
                         db.execute("""
                             INSERT OR IGNORE
@@ -419,8 +419,6 @@ async def publish(bot, clan_tag):
             )
 
 
-
-initialize()
 
 
 def safe_display_name(value):

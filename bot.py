@@ -1,6 +1,7 @@
 import os
 import secrets
 import logging
+import bot_store
 import tracking
 from discord.ext import tasks
 from urllib.parse import quote
@@ -365,7 +366,7 @@ async def tracking_status(interaction: discord.Interaction):
     description="Show recent recorded giveaway winners"
 )
 async def giveaway_history(interaction: discord.Interaction):
-    with tracking.connect() as db:
+    with bot_store.connect() as db:
         rows = db.execute("""
             SELECT created_at, winner_name, winner_tag,
                    eligible_count
@@ -396,6 +397,23 @@ async def giveaway_history(interaction: discord.Interaction):
 
 import commentary
 import summary
+
+with bot_store.connect() as _db:
+    _db.executescript("""
+        CREATE TABLE IF NOT EXISTS giveaways (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            created_at TEXT,
+            method TEXT,
+            winner_tag TEXT,
+            winner_name TEXT,
+            eligible_count INTEGER,
+            eligible_json TEXT,
+            requested_by TEXT
+        );
+    """)
+
+commentary.initialize()
+summary.initialize()
 
 war_group = app_commands.Group(
     name="war",
@@ -489,7 +507,7 @@ async def war_configure(
     guild_id = interaction.guild_id
     channel_id = interaction.channel_id
 
-    with tracking.connect() as db:
+    with bot_store.connect() as db:
         detail = db.execute(
             "SELECT channel_id FROM commentary_channels "
             "WHERE guild_id=?",

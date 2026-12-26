@@ -1,5 +1,16 @@
 # Data dictionary
 
+## December 26, 2026 — The Discord bot has its own database
+
+- **Bot Database v1.2:** 29 bot-only tables moved from `data/clan.db` to `data/discord/bot.db`: channels, sent messages, giveaways, player links and replays. `bot_store.py` opens it and gives the bot read-only access to Core as `core.<table>` on that connection. `bot_move.py` moves the tables and puts them back.
+- `achievement_registry` stays in `clan.db`, because the website reads it. The bot still writes it, along with AI usage and news stories. Release 2 of the separation removes those writes.
+- The old tables are still in `clan.db`, unused and out of date. Never read them. They go away after the last separation release.
+- If `bot.db` is missing the bot refuses to start. Restore it from `backups/discord`. An empty one would make the bot repeat old announcements.
+
+| Store | Holds | Written by |
+|---|---|---|
+| `data/discord/bot.db` | Discord channels, sent-message records, giveaways, player links, replay lists | Discord bot only |
+
 ## December 25, 2026 — Room for more clans
 
 - **Room for More Clans v1.0:** the followed-clan limit is 60 (was 40). `world_archive.py` moves world-collector records older than 3 days into `data/world_collection/archive.db`, compressed and checked, once a day. `world.db` keeps each clan's first and newest record. `--restore` reverses it. The nightly backup includes the archive.

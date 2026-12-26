@@ -138,6 +138,11 @@ backup_extra \
     "$BASE/data/world_collection/archive.db" \
     "$BASE/backups/world_archive/archive-$STAMP.db"
 
+# The Discord bot's own channels, sent messages, giveaways, player links and replays.
+backup_extra \
+    "$BASE/data/discord/bot.db" \
+    "$BASE/backups/discord/bot-$STAMP.db"
+
 # The only full copy of the family clans' regular-war history is this folder of
 # JSON files, not a database.
 backup_regular_wars() {
@@ -193,7 +198,7 @@ for folder in family special featured records cwl_rules broadcast_archive; do
 done
 
 # These are kept for 30 days.
-for folder in qualification competitive_ledger war_alerts; do
+for folder in qualification competitive_ledger war_alerts discord; do
     if [ -d "$BASE/backups/$folder" ]; then
         find "$BASE/backups/$folder" \
             -maxdepth 1 -type f -name '*.db' \

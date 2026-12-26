@@ -7,13 +7,14 @@ from datetime import datetime, timezone
 import discord
 from discord import app_commands
 
-DB = Path(__file__).resolve().parent / "data/clan.db"
+import bot_store
+
 log = logging.getLogger("replay_center")
 upload_lock = asyncio.Lock()
 
 
 def connect():
-    db = sqlite3.connect(DB, timeout=15)
+    db = bot_store.connect(timeout=15)
     db.row_factory = sqlite3.Row
     return db
 

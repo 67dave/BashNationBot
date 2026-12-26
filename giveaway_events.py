@@ -4,14 +4,11 @@ import json
 import sqlite3
 import copy
 
-from pathlib import Path
 from datetime import datetime, timezone
 from contextlib import closing
 
+import bot_store
 import giveaway_eligibility as eligibility
-
-BASE = Path(__file__).resolve().parent
-DB = BASE / "data/clan.db"
 
 
 def now():
@@ -20,7 +17,7 @@ def now():
 
 def connect():
 
-    db = sqlite3.connect(DB, timeout=30)
+    db = bot_store.connect()
 
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys=ON")

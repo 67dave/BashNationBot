@@ -1,5 +1,9 @@
 # Integration interfaces
 
+## December 25, 2026 — Clan names in the war history file
+
+- **Clan Names v1.0:** `war_history_export.py` fills in clan names missing from `war-history.json` (clans with a private war log) from the clan profile Core already saves. An unknown name stays null. No field changed.
+
 ## December 25, 2026 — War history for the website
 
 - **War History for the Website v1.0:** `war_history_export.py` writes `/var/lib/bnsn-cwl-players/war-history.json` every 10 minutes: regular-war records, streaks and results for followed clans with public war logs, from the same code as the newsroom's REGULAR WAR HISTORY. Scores only. Records are never all-time.

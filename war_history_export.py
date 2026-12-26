@@ -53,6 +53,25 @@ def summary(solid, now):
                 by_war_size=[dict(war_size=s, **tally([w for w in solid if w['size'] == s])) for s in sorted({w['size'] for w in solid})])
 
 
+def profile_names(data, tags):
+    """Names from the clan profiles Core already saves, for clans whose private war log gives none."""
+    found = {}
+    try:
+        with closing(sqlite3.connect((data / 'world_collection/world.db').resolve().as_uri() + '?mode=ro', uri=True, timeout=15)) as db:
+            for tag in tags:
+                row = db.execute("SELECT p.raw_json FROM latest l JOIN payloads p ON p.fingerprint=l.fingerprint "
+                                 "WHERE l.clan_tag=? AND l.category='profile'", (tag,)).fetchone()
+                try:
+                    name = json.loads(row[0]).get('name') if row else None
+                except (ValueError, TypeError, AttributeError):
+                    continue
+                if isinstance(name, str) and name.strip():
+                    found[tag] = name
+    except sqlite3.Error as error:      # a missing name must never stop the results
+        print(f'names not read: {type(error).__name__}', file=sys.stderr)
+    return found
+
+
 def payload(data, now):
     clans = []
     with h.closing(sqlite3.connect((data / 'war_results/results.db').resolve().as_uri() + '?mode=ro', uri=True, timeout=15)) as db, \
@@ -66,6 +85,9 @@ def payload(data, now):
             clans.append(dict(tag=tag, name=family.get(tag) or name, family=tag in family, war_log_public=status != 'PRIVATE', checked_at=checked,
                               summary=summary(solid, now) if solid else None, results=[entry(w) for w in solid],
                               older_results=[entry(w) for w in wars[len(solid):]] if tag in family else []))
+    names = profile_names(data, [c['tag'] for c in clans if not c['name']])
+    for clan in clans:
+        clan['name'] = clan['name'] or names.get(clan['tag'])
     return dict(schema_version=SCHEMA, generated_at=iso(now), clans=clans)
 
 
@@ -99,6 +121,7 @@ def main():
                 r, p = s['record'], s['perfect_streak']
                 print(f"{c['name']} | since {s['since'][:10]} {r['wins']}-{r['losses']}-{r['draws']} | perfect streak {p['current']}, longest "
                       f"{'at least ' if p['longest_at_least'] else ''}{p['longest']} | {len(c['results'])} + {len(c['older_results'])} results")
+        print(sum(not c['name'] for c in data['clans']), 'clans without a name')
         print(len(data['clans']), 'clans,', sum(c['summary'] is not None for c in data['clans']), 'with results,', f"{(args.out / NAME).stat().st_size:,} bytes")
     return 0
 

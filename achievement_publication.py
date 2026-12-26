@@ -10,6 +10,7 @@ from discord import app_commands
 from discord.ext import tasks
 
 import achievement_tracker as tracker
+import bot_store
 import live_feed
 
 log = logging.getLogger("achievement_publication")
@@ -30,19 +31,49 @@ ICONS = {
 }
 
 
+def connect():
+    return bot_store.connect(core=True)
+
+
+def initialize():
+
+    tracker.initialize()
+
+    with closing(connect()) as db, db:
+
+        db.executescript("""
+            CREATE TABLE IF NOT EXISTS achievement_channels (
+                guild_id TEXT PRIMARY KEY,
+                channel_id TEXT NOT NULL,
+                enabled_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS achievement_delivery (
+                guild_id TEXT NOT NULL,
+                achievement_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                message_id TEXT,
+                updated_at TEXT NOT NULL,
+                PRIMARY KEY (
+                    guild_id, achievement_id
+                )
+            );
+        """)
+
+
 def safe(value):
     return live_feed.safe(value)
 
 
 def pending(guild, enabled, limit=8):
 
-    with closing(tracker.connect()) as db:
+    with closing(connect()) as db:
 
         db.row_factory = __import__("sqlite3").Row
 
         rows = db.execute("""
             SELECT a.*
-            FROM achievement_registry a
+            FROM core.achievement_registry a
             LEFT JOIN achievement_delivery d
               ON d.achievement_id=a.achievement_id
               AND d.guild_id=?
@@ -124,7 +155,7 @@ async def publish(bot, guild, channel_id, enabled):
 
     reserved = []
 
-    with closing(tracker.connect()) as db, db:
+    with closing(connect()) as db, db:
 
         configuration = db.execute("""
             SELECT channel_id, enabled_at
@@ -162,7 +193,7 @@ async def publish(bot, guild, channel_id, enabled):
 
     except Exception:
 
-        with closing(tracker.connect()) as db, db:
+        with closing(connect()) as db, db:
 
             for event in reserved:
 
@@ -179,7 +210,7 @@ async def publish(bot, guild, channel_id, enabled):
         log.exception("Achievement delivery uncertain")
         return 0
 
-    with closing(tracker.connect()) as db, db:
+    with closing(connect()) as db, db:
 
         for event in reserved:
 
@@ -206,7 +237,7 @@ async def publish(bot, guild, channel_id, enabled):
 
 def register(bot):
 
-    tracker.initialize()
+    initialize()
 
     group = app_commands.Group(
         name="achievements",
@@ -220,7 +251,7 @@ def register(bot):
 
             await asyncio.to_thread(tracker.collect)
 
-            with closing(tracker.connect()) as db:
+            with closing(connect()) as db:
 
                 channels = db.execute("""
                     SELECT guild_id, channel_id, enabled_at
@@ -292,7 +323,7 @@ def register(bot):
 
         await asyncio.to_thread(tracker.collect)
 
-        with closing(tracker.connect()) as db, db:
+        with closing(connect()) as db, db:
 
             db.execute("""
                 INSERT OR REPLACE
@@ -318,13 +349,13 @@ def register(bot):
         interaction: discord.Interaction
     ):
 
-        with closing(tracker.connect()) as db:
+        with closing(connect()) as db:
 
             db.row_factory = __import__("sqlite3").Row
 
             rows = db.execute("""
                 SELECT *
-                FROM achievement_registry
+                FROM core.achievement_registry
                 WHERE category != 'Power Watch'
                 ORDER BY detected_at DESC
                 LIMIT 8
@@ -345,7 +376,7 @@ def register(bot):
 
         guild = str(interaction.guild_id)
 
-        with closing(tracker.connect()) as db:
+        with closing(connect()) as db:
 
             row = db.execute("""
                 SELECT enabled_at
@@ -372,7 +403,7 @@ def register(bot):
 
         guild = str(interaction.guild_id)
 
-        with closing(tracker.connect()) as db:
+        with closing(connect()) as db:
 
             channel = db.execute("""
                 SELECT channel_id, enabled_at
@@ -419,7 +450,7 @@ def register(bot):
         interaction: discord.Interaction
     ):
 
-        with closing(tracker.connect()) as db, db:
+        with closing(connect()) as db, db:
 
             db.execute("""
                 DELETE FROM achievement_channels

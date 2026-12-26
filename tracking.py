@@ -56,17 +56,6 @@ def initialize():
                 PRIMARY KEY (player_tag, observed_at)
             );
 
-            CREATE TABLE IF NOT EXISTS giveaways (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                created_at TEXT,
-                method TEXT,
-                winner_tag TEXT,
-                winner_name TEXT,
-                eligible_count INTEGER,
-                eligible_json TEXT,
-                requested_by TEXT
-            );
-
             CREATE TABLE IF NOT EXISTS tracking_checks (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 checked_at TEXT,
@@ -160,7 +149,9 @@ def save_war(war, clan_tag, war_type, war_tag=None):
 
 
 def save_giveaway(winner, members, requested_by):
-    with connect() as db:
+    import bot_store
+
+    with bot_store.connect() as db:
         db.execute("""
             INSERT INTO giveaways (
                 created_at, method, winner_tag,
@@ -377,10 +368,6 @@ def status():
             "SELECT COUNT(DISTINCT player_tag) FROM player_snapshots"
         ).fetchone()[0]
 
-        giveaways = db.execute(
-            "SELECT COUNT(*) FROM giveaways"
-        ).fetchone()[0]
-
         checks = db.execute("""
             SELECT checked_at, category, success, detail
             FROM tracking_checks
@@ -390,6 +377,13 @@ def status():
             )
             ORDER BY category
         """).fetchall()
+
+    import bot_store
+
+    with bot_store.connect() as db:
+        giveaways = db.execute(
+            "SELECT COUNT(*) FROM giveaways"
+        ).fetchone()[0]
 
     return wars, completed, players, giveaways, checks
 

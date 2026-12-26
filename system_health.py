@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from discord import app_commands
 
 import ai_commentary
+import bot_store
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / "data" / "clan.db"
@@ -128,9 +129,7 @@ def register(bot):
                 ("player_profile_history", "Player profiles"),
                 ("player_upgrade_history", "Detected upgrades"),
                 ("newsroom_stories", "Newsroom stories"),
-                ("ai_generations", "AI requests"),
-                ("commentary_events", "Detailed announcements"),
-                ("summary_events", "Summary announcements")
+                ("ai_generations", "AI requests")
             ]
 
             counts = []
@@ -152,6 +151,17 @@ def register(bot):
 
                 else:
                     counts.append(f"{label}: Unavailable")
+
+            with bot_store.read(timeout=10) as sent:
+
+                for table, label in (
+                    ("commentary_events", "Detailed announcements"),
+                    ("summary_events", "Summary announcements")
+                ):
+                    total = sent.execute(
+                        f"SELECT COUNT(*) FROM {table}"
+                    ).fetchone()[0]
+                    counts.append(f"{label}: {total}")
 
             field("Historical archive", "\n".join(counts))
 

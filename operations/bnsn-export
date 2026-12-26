@@ -201,13 +201,17 @@ with sqlite3.connect(
 
     print("\n===== APPROVED BNSN REPLAYS =====")
 
-    exists = db.execute("""
-        SELECT 1 FROM sqlite_master
-        WHERE name='replay_library'
-    """).fetchone()
+    import sys
+    sys.path.insert(0, "")
+    import bot_store
 
-    if exists:
-        for row in db.execute("""
+    try:
+        replays = bot_store.read()
+    except (bot_store.NotReady, sqlite3.Error):
+        replays = None
+
+    if replays:
+        for row in replays.execute("""
             SELECT id, player_name, opponent,
                    description, created_at
             FROM replay_library
@@ -216,7 +220,7 @@ with sqlite3.connect(
         """):
             print(*row, sep=" | ")
     else:
-        print("Replay Center not installed.")
+        print("WARNING: Replay list unavailable.")
 
     print("\n===== TRACKING HEALTH =====")
 

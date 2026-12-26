@@ -1,13 +1,13 @@
 import json
 import logging
 import sqlite3
-from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
 import discord
 from discord.ext import tasks
 
-DB = Path(__file__).resolve().parent / "data/clan.db"
+import bot_store
+
 log = logging.getLogger("replay_scout")
 
 
@@ -16,7 +16,7 @@ def now():
 
 
 def connect():
-    db = sqlite3.connect(DB, timeout=15)
+    db = bot_store.connect(timeout=15, core=True)
     db.row_factory = sqlite3.Row
     return db
 
@@ -48,7 +48,7 @@ def candidates(clan_tag):
     with connect() as db:
         rows = db.execute("""
             SELECT war_id, raw_json, updated_at
-            FROM wars
+            FROM core.wars
             WHERE state='inWar'
             ORDER BY end_time ASC
         """).fetchall()
@@ -443,7 +443,7 @@ if __name__ == "__main__":
 
         print("===== BNSN REPLAY REQUEST DESK =====")
 
-        with connect() as db:
+        with bot_store.read() as db:
             rows = db.execute("""
                 SELECT player_name, opponent_name,
                        stars, destruction, reason,

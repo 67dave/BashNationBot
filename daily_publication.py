@@ -2,20 +2,17 @@
 
 import json
 import logging
-import sqlite3
 
 from datetime import datetime, timezone, timedelta
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import discord
 from discord.ext import tasks
 from discord import app_commands
 
+import bot_store
 import daily_newsroom
 
-BASE = Path(__file__).resolve().parent
-DB = BASE / "data/clan.db"
 EASTERN = ZoneInfo("America/New_York")
 
 log = logging.getLogger("daily_publication")
@@ -26,7 +23,7 @@ def now():
 
 
 def connect():
-    return sqlite3.connect(DB, timeout=30)
+    return bot_store.connect()
 
 
 def initialize():

@@ -4,6 +4,7 @@ import logging
 from datetime import datetime, timezone
 
 import discord
+import bot_store
 import tracking
 import newsroom
 
@@ -12,7 +13,7 @@ GREEN = 0x39FF14
 
 
 def initialize():
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         db.executescript("""
             CREATE TABLE IF NOT EXISTS commentary_channels (
                 guild_id TEXT PRIMARY KEY,
@@ -257,7 +258,7 @@ def build_message(war, kind, clan_tag, event="update",
 
 
 def configure(guild_id, channel_id):
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         db.execute("""
             INSERT OR REPLACE INTO commentary_channels
             VALUES (?, ?)
@@ -265,7 +266,7 @@ def configure(guild_id, channel_id):
 
 
 def disable(guild_id):
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         db.execute("""
             DELETE FROM commentary_channels
             WHERE guild_id = ?
@@ -277,7 +278,7 @@ async def publish(bot, clan_tag):
 
     now = datetime.now(timezone.utc)
 
-    with tracking.connect() as db:
+    with bot_store.connect(core=True) as db:
         channels = db.execute("""
             SELECT guild_id, channel_id
             FROM commentary_channels
@@ -285,7 +286,7 @@ async def publish(bot, clan_tag):
 
         rows = db.execute("""
             SELECT war_id, raw_json, war_type, updated_at
-            FROM wars
+            FROM core.wars
             WHERE state IN ('inWar', 'warEnded')
         """).fetchall()
 
@@ -330,7 +331,7 @@ async def publish(bot, clan_tag):
             if channel is None:
                 continue
 
-            with tracking.connect() as db:
+            with bot_store.connect(core=True) as db:
                 sent = {
                     row[0] for row in db.execute("""
                         SELECT event FROM commentary_events
@@ -403,7 +404,7 @@ async def publish(bot, clan_tag):
                 log.warning("Commentary delivery failed: %s", exc)
                 continue
 
-            with tracking.connect() as db:
+            with bot_store.connect(core=True) as db:
                 db.execute("""
                     INSERT OR IGNORE INTO commentary_events
                     VALUES (?, ?, ?, ?)
@@ -421,8 +422,6 @@ async def publish(bot, clan_tag):
 
             log.info("Published %s for war %s", event, war_id)
 
-
-initialize()
 
 
 def safe_display_name(value):

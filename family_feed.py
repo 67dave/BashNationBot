@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 
 import discord
+import bot_store
 import live_feed
 import exceptional_events
 import battlefield_intelligence
@@ -139,7 +140,7 @@ log = logging.getLogger("family_feed")
 
 
 def connect():
-    return sqlite3.connect(DB, timeout=30)
+    return bot_store.connect()
 
 
 def initialize():

@@ -1,5 +1,16 @@
 # Selected verified milestones
 
+## December 26, 2026 — The Discord bot has its own database
+
+- **Bot Database v1.2:** 29 bot-only tables moved from `data/clan.db` to `data/discord/bot.db`: channels, sent messages, giveaways, player links and replays. `bot_store.py` opens it and gives the bot read-only access to Core as `core.<table>` on that connection. `bot_move.py` moves the tables and puts them back.
+- `achievement_registry` stays in `clan.db`, because the website reads it. The bot still writes it, along with AI usage and news stories. Release 2 of the separation removes those writes.
+- The old tables are still in `clan.db`, unused and out of date. Never read them. They go away after the last separation release.
+- If `bot.db` is missing the bot refuses to start. Restore it from `backups/discord`. An empty one would make the bot repeat old announcements.
+
+## December 25, 2026 — Clan names in the war history file
+
+- **Clan Names v1.0:** `war_history_export.py` fills in clan names missing from `war-history.json` (clans with a private war log) from the clan profile Core already saves. An unknown name stays null. No field changed.
+
 ## December 25, 2026 — War history for the website
 
 - **War History for the Website v1.0:** `war_history_export.py` writes `/var/lib/bnsn-cwl-players/war-history.json` every 10 minutes: regular-war records, streaks and results for followed clans with public war logs, from the same code as the newsroom's REGULAR WAR HISTORY. Scores only. Records are never all-time.

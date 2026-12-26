@@ -47,23 +47,6 @@ def initialize():
                 registered_at TEXT NOT NULL
             );
 
-            CREATE TABLE IF NOT EXISTS achievement_channels (
-                guild_id TEXT PRIMARY KEY,
-                channel_id TEXT NOT NULL,
-                enabled_at TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS achievement_delivery (
-                guild_id TEXT NOT NULL,
-                achievement_id TEXT NOT NULL,
-                status TEXT NOT NULL,
-                message_id TEXT,
-                updated_at TEXT NOT NULL,
-                PRIMARY KEY (
-                    guild_id, achievement_id
-                )
-            );
-
             CREATE INDEX IF NOT EXISTS
                 idx_achievement_detected
             ON achievement_registry(detected_at);

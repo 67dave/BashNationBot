@@ -5,6 +5,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+import bot_store
 import story_radar as radar
 
 BASE = Path(__file__).resolve().parent
@@ -107,7 +108,7 @@ def replays():
 
     print("\n===== APPROVED BNSN REPLAYS =====")
 
-    with radar.connect(radar.MAIN) as db:
+    with bot_store.read() as db:
         rows = db.execute("""
             SELECT id, player_name, opponent,
                    description, created_at
