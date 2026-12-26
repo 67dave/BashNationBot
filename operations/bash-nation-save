@@ -402,6 +402,7 @@ apps_note = os.environ.get("APPS_NOTE", "")
 APPS = [
     ('release-sources/2026-12-19-close', Path('/root/bash-nation-github/approved-release-sources-20261219-close-v1')),
     ("apps/player-war", Path("/opt/bnsn-player-war")),
+    ("apps/replay-analysis", Path("/opt/bnsn-replay-analysis")),
     ("apps/archive-bridge", Path("/opt/bnsn-archive-bridge")),
     ("apps/atw-gateway", Path("/opt/bnsn-atw-gateway")),
     ("apps/atw-activation", Path("/opt/bnsn-atw-activation")),

@@ -12,6 +12,7 @@ so it changes only when what is preserved changes.
 
 - release-sources/2026-12-19-close: 54 files (from /root/bash-nation-github/approved-release-sources-20261219-close-v1)
 - apps/player-war: 17 files (from /opt/bnsn-player-war)
+- apps/replay-analysis: 3 files (from /opt/bnsn-replay-analysis)
 - apps/archive-bridge: 9 files (from /opt/bnsn-archive-bridge)
 - apps/atw-gateway: 8 files (from /opt/bnsn-atw-gateway)
 - apps/atw-activation: 10 files (from /opt/bnsn-atw-activation)

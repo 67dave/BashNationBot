@@ -1,5 +1,12 @@
 # Operations
 
+## December 26, 2026 — Automatic replay analysis v1.1, installed switched off
+
+- **Replay Analysis v1.1:** `/opt/bnsn-replay-analysis` analyzes one Replay Center upload at a time and leaves a draft in `/var/lib/bnsn-replay-analysis/results/<replay id>/`. `index.json` lists them.
+- It runs from `bnsn-replay-analysis.timer` as `bnsn-replay`, with no internet, no access to Core's databases, and limits on processor, memory and time. It installs switched off.
+- Control it with `bnsn-replay-analysis status | test | on | off | again <replay id>`. Drafts are not in the nightly backup yet.
+- The website asks for one replay with a file named after it in `requests/` (group `bnsn-replay`, mode 2770). It skips the quiet-time wait and the daily limit, never the memory, processor or time limits.
+
 ## December 25, 2026 — Follow CWL opponents
 
 - **Follow CWL Opponents v1.0:** `cwl_opponent_follow.py` adds each new season's opponents to the world collector every hour, from the saved league groups. The followed-clan limit is 80, with 10 places kept for clans members add. From February the oldest season's opponents make room, only when the website has written `/var/lib/bnsn-followed-clans/followed-clans.json` within 48 hours, and never a clan a member follows or asked for. The activation service accepts past opponents of any season.

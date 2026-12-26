@@ -1,5 +1,12 @@
 # Architecture
 
+## December 26, 2026 — Automatic replay analysis v1.1, installed switched off
+
+- **Replay Analysis v1.1:** `/opt/bnsn-replay-analysis` analyzes one Replay Center upload at a time and leaves a draft in `/var/lib/bnsn-replay-analysis/results/<replay id>/`. `index.json` lists them.
+- It runs from `bnsn-replay-analysis.timer` as `bnsn-replay`, with no internet, no access to Core's databases, and limits on processor, memory and time. It installs switched off.
+- Control it with `bnsn-replay-analysis status | test | on | off | again <replay id>`. Drafts are not in the nightly backup yet.
+- The website asks for one replay with a file named after it in `requests/` (group `bnsn-replay`, mode 2770). It skips the quiet-time wait and the daily limit, never the memory, processor or time limits.
+
 ## December 26, 2026 — The Discord bot can no longer change Core data
 
 - **Bot Read-Only v1.0:** the Discord bot opens `data/clan.db` read-only. `bot_store.protect_core()` applies this to every connection the bot opens, and a refused change is logged as `BLOCKED: the bot tried to change Core data`.
