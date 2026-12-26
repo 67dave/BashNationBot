@@ -1,0 +1,1 @@
+4-59/5 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/achievements.lock /usr/bin/timeout 120s .venv/bin/python -B achievement_collect.py >> data/achievements.log 2>&1

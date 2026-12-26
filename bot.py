@@ -2,6 +2,7 @@ import os
 import secrets
 import logging
 import bot_store
+bot_store.protect_core()        # before anything else can open clan.db
 import tracking
 from discord.ext import tasks
 from urllib.parse import quote
@@ -296,37 +297,6 @@ async def start_giveaway_automation():
 
 bot.tree.add_command(giveaway)
 
-
-
-@tasks.loop(minutes=5)
-async def war_tracker():
-    try:
-        await tracking.collect_wars(coc_get, CLAN_TAG)
-    except Exception:
-        logging.exception("War tracking error")
-
-
-@tasks.loop(hours=6)
-async def player_tracker():
-    try:
-        count = await tracking.collect_players(
-            coc_get, CLAN_TAG
-        )
-        logging.info("Saved %s player profiles", count)
-    except Exception as exc:
-        tracking.record_check("Players", False, str(exc))
-        logging.exception("Player tracking error")
-
-
-@bot.listen("on_ready")
-async def start_tracking():
-    if os.path.lexists("/etc/bnsn-core-collectors.external"):
-        logging.info("Core owns home-clan collection; Discord collectors disabled")
-        return
-    if not war_tracker.is_running():
-        war_tracker.start()
-    if not player_tracker.is_running():
-        player_tracker.start()
 
 
 @bot.tree.command(
@@ -673,5 +643,9 @@ replay_scout.register(bot, CLAN_TAG)
 import identity_commands
 identity_commands.register(bot, CLAN_TAG)
 
+
+import ai_commentary
+import ai_global_settings
+bot_store.allow_ai(ai_commentary, ai_global_settings)
 
 bot.run(DISCORD_TOKEN)

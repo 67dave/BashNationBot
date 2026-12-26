@@ -383,6 +383,3 @@ def calculate_standings(season_id, failures=0):
             """, (season_id, digest, now(), raw))
 
     return result
-
-
-initialize()

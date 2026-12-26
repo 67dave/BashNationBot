@@ -37,8 +37,6 @@ def connect():
 
 def initialize():
 
-    tracker.initialize()
-
     with closing(connect()) as db, db:
 
         db.executescript("""
@@ -249,8 +247,6 @@ def register(bot):
 
         try:
 
-            await asyncio.to_thread(tracker.collect)
-
             with closing(connect()) as db:
 
                 channels = db.execute("""
@@ -318,10 +314,8 @@ def register(bot):
             )
             return
 
-        # Register existing achievements before enabling
-        # announcements to prevent historical flooding.
-
-        await asyncio.to_thread(tracker.collect)
+        # Only achievements detected after this moment are announced,
+        # so the backlog stays quiet. Core finds and saves them.
 
         with closing(connect()) as db, db:
 

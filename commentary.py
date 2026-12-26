@@ -298,7 +298,6 @@ async def publish(bot, clan_tag):
             continue
 
         clan, enemy = sides(war, clan_tag)
-        newsroom.scan(war_id, war, kind, clan_tag)
 
         all_attacks = attacks(clan) + attacks(enemy)
         max_order = max(

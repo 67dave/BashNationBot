@@ -1,5 +1,13 @@
 # Selected verified milestones
 
+## December 26, 2026 — The Discord bot can no longer change Core data
+
+- **Bot Read-Only v1.0:** the Discord bot opens `data/clan.db` read-only. `bot_store.protect_core()` applies this to every connection the bot opens, and a refused change is logged as `BLOCKED: the bot tried to change Core data`.
+- One exception: `bot_store.allow_ai()` lets the bot record its AI use in the `ai_` tables and nowhere else, so AI spending stays in one total. This moves to a Core service before the bot gets its own account.
+- Core now writes what the bot used to: `tracking.py` saves news stories right after it saves a war, and `achievement_collect.py` finds new achievements every 5 minutes (`/etc/cron.d/bash-nation-achievements`).
+- Importing `tracking.py` or `cwl_archive.py` no longer changes the database. Core's collectors call `tracking.prepare()`.
+- The bot's own war and player collection loops are gone. Core has collected both by itself since `/etc/bnsn-core-collectors.external` was added.
+
 ## December 26, 2026 — The Discord bot has its own database
 
 - **Bot Database v1.2:** 29 bot-only tables moved from `data/clan.db` to `data/discord/bot.db`: channels, sent messages, giveaways, player links and replays. `bot_store.py` opens it and gives the bot read-only access to Core as `core.<table>` on that connection. `bot_move.py` moves the tables and puts them back.

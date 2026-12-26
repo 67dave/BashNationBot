@@ -145,7 +145,21 @@ def save_war(war, clan_tag, war_type, war_tag=None):
             db, war_id, war, now()
         )
 
+    save_stories(war_id, war, war_type, clan_tag)
+
     return True
+
+
+def save_stories(war_id, war, war_type, clan_tag):
+    # A story problem must never stop a war from being saved.
+    if war.get("state") not in ("inWar", "warEnded"):
+        return
+
+    try:
+        import newsroom
+        newsroom.scan(war_id, war, war_type, clan_tag)
+    except Exception as exc:
+        log.warning("Newsroom stories skipped: %s", exc)
 
 
 def save_giveaway(winner, members, requested_by):
@@ -170,6 +184,7 @@ def save_giveaway(winner, members, requested_by):
 
 
 async def collect_wars(coc_get, clan_tag):
+    prepare()
     tag = quote(clan_tag, safe="")
 
     try:
@@ -255,6 +270,7 @@ async def collect_wars(coc_get, clan_tag):
 
 
 async def collect_players(coc_get, clan_tag):
+    prepare()
     roster = await coc_get(
         f"clans/{quote(clan_tag, safe='')}/members"
     )
@@ -388,6 +404,8 @@ def status():
     return wars, completed, players, giveaways, checks
 
 
-initialize()
-
-db_archive.migrate(DB_PATH)
+def prepare():
+    """Core's collectors call this. Importing this file no longer changes the database."""
+    initialize()
+    db_archive.migrate(DB_PATH)
+    cwl_archive.initialize()
