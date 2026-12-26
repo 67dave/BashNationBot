@@ -93,6 +93,17 @@ def observations(root, now):
     return wars, regular
 
 
+def coverage(root):
+    """Which clans this file covers, so readers need not guess from the wars that happen to be listed."""
+    names = {}
+    for source in ('clan.db', 'special/bash_cwl.db'):
+        if (root / source).exists():
+            with reading(root / source) as db:
+                names.update(db.execute('SELECT clan_tag,clan_name FROM family_clans'))
+    return [dict(clan_tag=tag, clan_name=names.get(tag), regular=tag in CLANS, cwl=tag in names)
+            for tag in [*CLANS, *sorted(set(names) - set(CLANS))]]
+
+
 def older_finals(folder):
     """Results Core proved elsewhere, for a war whose final score was already replaced by the next war."""
     try:
@@ -169,6 +180,7 @@ def run(root, folder, registry, now, results=None):
     with closing(sqlite3.connect(registry, timeout=15)) as db:
         db.executescript(TABLES)
         data = payload(db, record(db, root, results or folder, now), now)
+    data['clans'] = coverage(root)
     write(folder, NAME, data)
     return data
 
@@ -186,6 +198,8 @@ def main():
             print(f"{w['clan_name']} war {w['war_number']} | {w['competition']} vs {w['opponent_name']} | {w['state']} | "
                   f"{w['clan_stars']}-{w['opponent_stars']} | "
                   + ', '.join(f"{m['type']} {m['due_at'][5:16]}" for m in w['messages']))
+        for c in data['clans']:
+            print('covered:', c['clan_name'] or c['clan_tag'], '|', ' and '.join(k for k in ('regular', 'cwl') if c[k]))
         print(len(data['wars']), 'wars listed; nothing was sent')
     return 0
 

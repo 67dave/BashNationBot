@@ -1,5 +1,9 @@
 # Integration interfaces
 
+## December 26, 2026 — War alerts file lists its covered clans
+
+- **Covered Clans v1.0:** `war-alerts.json` has a top-level `clans` list: `clan_tag`, `clan_name`, `regular` and `cwl` (true or false). It says which clans the file covers, even when they have no war. Use it instead of the clans in `wars`. No other field changed.
+
 ## December 25, 2026 — Clan names in the war history file
 
 - **Clan Names v1.0:** `war_history_export.py` fills in clan names missing from `war-history.json` (clans with a private war log) from the clan profile Core already saves. An unknown name stays null. No field changed.

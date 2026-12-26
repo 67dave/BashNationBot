@@ -1,5 +1,9 @@
 # Current status — 2026-12-13
 
+## December 26, 2026 — War alerts file lists its covered clans
+
+- **Covered Clans v1.0:** `war-alerts.json` has a top-level `clans` list: `clan_tag`, `clan_name`, `regular` and `cwl` (true or false). It says which clans the file covers, even when they have no war. Use it instead of the clans in `wars`. No other field changed.
+
 ## December 26, 2026 — The Discord bot can no longer change Core data
 
 - **Bot Read-Only v1.0:** the Discord bot opens `data/clan.db` read-only. `bot_store.protect_core()` applies this to every connection the bot opens, and a refused change is logged as `BLOCKED: the bot tried to change Core data`.
