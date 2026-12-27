@@ -5,7 +5,7 @@
   <div class="eyebrow"><span class="live-dot"></span> BNSN COMMUNITY SUBMISSIONS</div>
   <h1>Make the next<br><span class="green">replay count.</span></h1>
   <p class="hero-copy">Send a Clash replay to the BashNation team. Replays stay private while the team reviews them.</p>
-  <div class="hero-stats"><div><strong>1 GB</strong><span>MAX VIDEO</span></div><div><strong>PRIVATE</strong><span>BY DEFAULT</span></div><div><strong>10 GB</strong><span>COMMUNITY SPACE</span></div></div>
+  <div class="hero-stats"><div><strong>1 GB</strong><span>MAX VIDEO</span></div><div><strong>PRIVATE</strong><span>BY DEFAULT</span></div><div><strong>20 GB</strong><span>COMMUNITY SPACE</span></div></div>
 </section>
 
 <section class="recording-tips" aria-labelledby="recording-tips-heading">
@@ -27,7 +27,7 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="grid two">
       <label>Player in-game name <span class="required">*</span><input name="player_name" maxlength="80" required placeholder="Your Clash name" autocomplete="nickname"></label>
-      <label>Player tag <span class="optional">OPTIONAL</span><input name="player_tag" maxlength="20" placeholder="#ABC123XYZ" autocapitalize="characters"></label>
+      <label>Player tag <span class="optional">OPTIONAL</span><input name="player_tag" maxlength="20" placeholder="#ABC123XYZ" autocapitalize="characters" autocorrect="off" spellcheck="false" id="player-tag" aria-describedby="player-tag-error"><span class="field-error" id="player-tag-error" role="alert" hidden></span></label>
     </div>
     <div class="grid two">
       <label>Clan <span class="required">*</span><select name="clan_tag" required><option value="" disabled selected>Select a clan</option>{% for name, tag, league in clans %}<option value="{{ tag }}">{{ name }}{% if tag != 'Other' %} · {{ tag }}{% endif %}{% if league %} · {{ league }}{% endif %}</option>{% endfor %}</select></label>
@@ -46,6 +46,7 @@
       <label class="check-row"><input type="checkbox" name="permission_confirmed" value="yes" required><span>I own this video or have permission to submit it, including permission from anyone whose voice or identity is included.</span></label>
       <p class="fine-print">A “Yes” records your permission for BNSN to consider this replay for a community broadcast. Uploads remain private on this site; selecting this option does not publish the video automatically.</p>
     </div>
+    {% set device = trusted_device() %}{% if device %}<div class="trusted-box"><p><span class="green">✓</span> Trusted device · {{ device.name }}</p>{% if scan_choice_ready() %}<label class="check-row"><input type="checkbox" name="scan_auto" value="yes" id="scan-auto" checked><span><strong>Scan this replay automatically.</strong> It may wait for a quiet moment. Untick it to start the scan yourself later.</span></label>{% endif %}</div>{% endif %}
     <p class="upload-guidance">Large videos may take a minute or more to upload. Keep this page open until you see the confirmation.</p>
     <div class="upload-progress" id="upload-progress" hidden aria-live="polite">
       <div class="progress-label"><span id="upload-status-text">Preparing your replay…</span><strong id="upload-percent">0%</strong></div>
@@ -59,9 +60,10 @@
     <div class="eyebrow">UPLOAD COMPLETE</div>
     <h2>Replay received.</h2>
     <p>Your video is stored privately for the BNSN team to review. It won’t be published automatically.</p>
+    <p id="upload-note" hidden></p>
     <button class="button primary" id="upload-another" type="button">SUBMIT ANOTHER REPLAY <span>↗</span></button>
   </div>
 </section>
 <section class="privacy-note"><span class="shield">◆</span><div><strong>Private by design</strong><p>Videos are stored outside the public website and can only be viewed or downloaded by an authenticated BNSN reviewer.</p></div></section>
-<script src="{{ url_for('static', filename='upload.js') }}" defer></script>
+<script src="{{ url_for('static', filename='upload.js', v='212') }}" defer></script>
 {% endblock %}

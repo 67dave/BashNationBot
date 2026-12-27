@@ -1,5 +1,14 @@
 # Operations
 
+## December 26, 2026 — Replay analysis v1.3, scans by itself only what an admin ticked
+
+- **Replay Analysis v1.3:** by itself it scans only replays an admin uploaded with "scan automatically" ticked (`mode` is `auto` in `replay_scan_choice`, in the Replay Center's database). Any other replay waits until an admin asks, and is not in `index.json` before that.
+- "Analyze now" and `again` work for every replay.
+- `index.json` has `scan_choice`: true while analysis is on. The upload page shows its checkbox only then.
+- The scanner runs as its own account, `bnsn-replay-scan`, and sees only the Replay Center's videos, read-only. `bnsn-replay-list.service` runs `quiet.py` before every scan to copy the upload list to `/run/bnsn-replay-list.json`, so the scanner never reaches the database.
+- A scan may use at most 1 GB of disk while it works and leave at most 60 MB. Videos can be up to 7 minutes long. It uses scanner 3.4 with a one-line fix by Core.
+- An update leaves it switched off.
+
 ## December 26, 2026 — Automatic replay analysis v1.1, installed switched off
 
 - **Replay Analysis v1.1:** `/opt/bnsn-replay-analysis` analyzes one Replay Center upload at a time and leaves a draft in `/var/lib/bnsn-replay-analysis/results/<replay id>/`. `index.json` lists them.

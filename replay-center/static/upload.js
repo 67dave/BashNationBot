@@ -38,7 +38,36 @@ document.addEventListener('DOMContentLoaded', () => {
     input.focus({ preventScroll: true });
   });
 
+  // v0.212: a wrong tag is caught here, before the video is sent.
+  const tagInput = document.getElementById('player-tag');
+  const tagError = document.getElementById('player-tag-error');
+  const checkTag = () => {
+    if (!tagInput || !tagError) return true;
+    const typed = tagInput.value.trim();
+    const value = typed.replace(/\s+/g, '').toUpperCase();
+    let wrong = '';
+    if (/^#[0-9A-Z]{3,15}$/.test(value)) tagInput.value = value.replace(/O/g, '0');
+    else if (/^[0289PYLQGRJCUVO]{6,12}$/.test(value) && /[0-9]/.test(value)) tagInput.value = `#${value.replace(/O/g, '0')}`;
+    else if (value) wrong = `“${typed}” isn’t a player tag. Tags look like #ABC123XYZ. Fix it, or leave this box empty.`;
+    tagError.textContent = wrong;
+    tagError.hidden = !wrong;
+    tagInput.setAttribute('aria-invalid', wrong ? 'true' : 'false');
+    return !wrong;
+  };
+  if (tagInput) tagInput.addEventListener('change', checkTag);
+  const scanBox = document.getElementById('scan-auto');
+  const remember = (value) => { try { if (value === undefined) return localStorage.getItem('bnsn-scan-auto'); localStorage.setItem('bnsn-scan-auto', value); } catch (_error) { /* private mode */ } return null; };
+  const showChoice = () => { if (scanBox && remember() === 'no') scanBox.checked = false; };
+  showChoice();
+  if (scanBox) scanBox.addEventListener('change', () => remember(scanBox.checked ? 'yes' : 'no'));
+
   form.addEventListener('submit', (event) => {
+    if (!checkTag()) {
+      event.preventDefault();
+      tagInput.focus();
+      tagInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     const file = input.files[0];
     if (!file || file.size > 1024 * 1024 * 1024) {
       event.preventDefault();
@@ -87,6 +116,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (xhr.status >= 200 && xhr.status < 300 && result.ok) {
         setProgress(100);
         form.reset();
+        showChoice();
+        const note = document.getElementById('upload-note');
+        if (note) { note.textContent = result.note || ''; note.hidden = !result.note; }
         const fileName = document.getElementById('file-name');
         fileName.textContent = 'No video selected';
         fileName.classList.remove('too-large');
@@ -110,8 +142,9 @@ document.addEventListener('DOMContentLoaded', () => {
         statusText.textContent = 'Video is over the 1 GB limit.';
         detail.textContent = result.message || 'Choose a smaller or shorter video, then try again.';
       } else {
-        statusText.textContent = 'The upload could not be completed.';
-        detail.textContent = result.message || `Server response: ${xhr.status}. Check the review desk before retrying.`;
+        // the reason goes in the big line; a refusal means that nothing was saved
+        statusText.textContent = result.message ? `Not sent: ${result.message}` : `Something went wrong on our side (error ${xhr.status}).`;
+        detail.textContent = result.message ? 'Your video was not saved. Once that is fixed, press Send Replay again.' : 'The video may not have been saved. Please try again in a few minutes, or tell a BNSN admin about this error.';
       }
     });
     xhr.addEventListener('error', () => {
@@ -126,6 +159,17 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     xhr.send(new FormData(form));
     };
-    refreshToken().then(() => send());
+    // ask first whether there is room and the daily limit isn't reached; if that can't be answered, just send
+    fetch(`/upload/check?bytes=${file.size}`, { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((answer) => {
+        if (answer && answer.ok === false) {
+          button.disabled = false;
+          statusText.textContent = `Not sent: ${answer.message}`;
+          detail.textContent = 'Your video was not sent.';
+          return;
+        }
+        refreshToken().then(() => send());
+      });
   });
 });

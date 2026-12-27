@@ -3,10 +3,15 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import mimetypes
 import os
+import re
 import secrets
+import shutil
 import sqlite3
+import urllib.error
+import urllib.request
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -21,7 +26,8 @@ from werkzeug.utils import secure_filename
 
 BASE_DIR = Path(__file__).resolve().parent
 UPLOAD_LIMIT = 1024 * 1024 * 1024
-STORAGE_QUOTA = 10 * 1024 * 1024 * 1024
+STORAGE_QUOTA = 20 * 1024 * 1024 * 1024
+KEEP_FREE = 10 * 1024 * 1024 * 1024  # v0.213: the whole server keeps this much, whatever the quota says
 ALLOWED_EXTENSIONS = {"mp4", "mov", "webm", "m4v"}
 CLANS = [
     ("Bash Nation", "#YOURCLANTAG", ""),
@@ -98,6 +104,11 @@ def init_db() -> None:
             count INTEGER NOT NULL,
             PRIMARY KEY (ip_hash, day)
         );
+        CREATE TABLE IF NOT EXISTS replay_scan_choice (
+            public_id TEXT PRIMARY KEY,
+            mode TEXT NOT NULL CHECK (mode IN ('auto','manual')),
+            chosen_at TEXT NOT NULL
+        );
         CREATE INDEX IF NOT EXISTS replay_created_idx ON replays(created_at DESC);
         """)
 
@@ -118,9 +129,89 @@ def csrf_token() -> str:
     return token
 
 
+# ---- v0.212 trusted devices, the scan choice and clearer checks
+ADMIN_API = os.environ.get("BNSN_ADMIN_URL", "http://127.0.0.1:8092") + "/bnadmin/api/replay-device"  # the BNSN admin, on this server
+ANALYSIS_INDEX = Path(os.environ.get("REPLAY_ANALYSIS", "/var/lib/bnsn-replay-analysis")) / "index.json"
+DEVICE_COOKIE = "bnsn_device"
+
+
+def ask_admin(body: dict):
+    """The admin's answer, or None. When the admin can't be reached, a trusted device is treated like any other and uploads still work."""
+    try:
+        call = urllib.request.Request(ADMIN_API, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "Host": "bnsn.online"})
+        with urllib.request.urlopen(call, timeout=3) as reply:
+            data = json.loads(reply.read(10_000))
+        return data if isinstance(data, dict) and data.get("name") else None
+    except (OSError, ValueError):
+        return None
+
+
+def trusted_device():
+    if "device" not in g:
+        token = request.cookies.get(DEVICE_COOKIE, "")
+        g.device = ask_admin({"token": token}) if 20 <= len(token) <= 200 else None
+    return g.device
+
+
+def scan_choice_ready() -> bool:
+    """True once the analyzer is on and goes by this choice. It says so in its index.json."""
+    try:
+        return json.loads(ANALYSIS_INDEX.read_text(encoding="utf-8")).get("scan_choice") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def clean_player_tag(value: str) -> str:
+    """The tag with its #, or nothing when it isn't a tag. Tags have no letter O, so an O is a zero."""
+    value = re.sub(r"\s+", "", value).upper()
+    if re.fullmatch(r"#[0-9A-Z]{3,15}", value):
+        return value.replace("O", "0")
+    if re.fullmatch(r"[0289PYLQGRJCUVO]{6,12}", value) and re.search(r"[0-9]", value):
+        return "#" + value.replace("O", "0")
+    return ""
+
+
+@app.get("/trust")
+def trust_device():
+    """The BNSN admin's "Trust this device" ends here with a one-time ticket."""
+    ticket = request.args.get("ticket", "")
+    device = ask_admin({"ticket": ticket}) if 20 <= len(ticket) <= 200 else None
+    response = redirect(url_for("index"))
+    response.headers["Cache-Control"] = "no-store"
+    if device and device.get("token"):
+        flash("This device is now trusted for replays.", "success")
+        response.set_cookie(DEVICE_COOKIE, device["token"], max_age=400 * 86400, secure=app.config["SESSION_COOKIE_SECURE"], httponly=True, samesite="Lax")
+    else:
+        flash("That link has expired. In the BNSN admin, open Replays and press Trust this device again.", "error")
+    return response
+
+
+def no_room(db, size: int) -> str | None:
+    """Why a video of this size can't be taken, or None."""
+    if used_storage(db) + size > STORAGE_QUOTA:
+        return "The replay storage doesn’t have room for this video. Please contact a BNSN admin."
+    if shutil.disk_usage(app.config["STORAGE_DIR"]).free - size < KEEP_FREE:
+        return "The server is low on space, so uploads are paused. Please contact a BNSN admin."
+    return None
+
+
+@app.get("/upload/check")
+def upload_check():
+    """Asked before a video is sent, so nobody uploads for minutes just to be refused."""
+    size = request.args.get("bytes", 0, type=int) or 0
+    day = datetime.now(timezone.utc).date().isoformat()
+    with connect_db() as db:
+        row = db.execute("SELECT count FROM upload_limits WHERE ip_hash=? AND day=?", (upload_ip_hash(), day)).fetchone()
+        full = no_room(db, max(0, size))
+    message = "Upload limit reached for today. Try again tomorrow or contact a BNSN admin." if row and row["count"] >= 10 else full
+    response = jsonify(ok=message is None, message=message)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.context_processor
 def inject_template_values():
-    return {"csrf_token": csrf_token, "clans": CLANS}
+    return {"csrf_token": csrf_token, "clans": CLANS, "trusted_device": trusted_device, "scan_choice_ready": scan_choice_ready}
 
 
 @app.before_request
@@ -199,7 +290,8 @@ def render_upload_form(status: int):
 @app.post("/upload")
 def upload():
     player_name = request.form.get("player_name", "").strip()[:80]
-    player_tag = request.form.get("player_tag", "").strip().upper()[:20]
+    typed_tag = request.form.get("player_tag", "").strip()[:80]
+    player_tag = clean_player_tag(typed_tag)
     clan_tag = request.form.get("clan_tag", "").strip()
     clan = next(((name, tag) for name, tag, _league in CLANS if tag == clan_tag), None)
     title = request.form.get("replay_title", "").strip()[:100]
@@ -210,8 +302,6 @@ def upload():
     errors = []
     if not player_name:
         errors.append("Enter the player's in-game name.")
-    if player_tag and not player_tag.startswith("#"):
-        errors.append("Player tag should start with #, or leave it blank.")
     if not clan:
         errors.append("Choose a clan from the list.")
     if not title:
@@ -246,16 +336,20 @@ def upload():
         flash("The video must be between 1 byte and 1 GB.", "error")
         return render_upload_form(413)
 
+    # asked before the database is locked; only a trusted device can choose, anyone else's replay waits for an admin
+    scan_mode = "auto" if request.form.get("scan_auto") == "yes" and scan_choice_ready() and trusted_device() else "manual"
+    public_id = uuid.uuid4().hex[:16]
     stored_name = f"{uuid.uuid4().hex}.{secure_filename(file.filename).rsplit('.', 1)[1].lower()}"
     storage_dir = Path(app.config["STORAGE_DIR"])
     target = storage_dir / stored_name
     with connect_db() as db:
         db.execute("BEGIN IMMEDIATE")
-        if used_storage(db) + file_size > STORAGE_QUOTA:
+        full = no_room(db, file_size)
+        if full:
             db.rollback()
             if is_xhr_request():
-                return jsonify(ok=False, message="The replay storage is full. Please contact a BNSN admin."), 507
-            flash("The replay storage is full. Please contact a BNSN admin.", "error")
+                return jsonify(ok=False, message=full), 507
+            flash(full, "error")
             return render_upload_form(507)
         try:
             with target.open("xb") as out:
@@ -268,16 +362,18 @@ def upload():
                           replay_title,notes,original_filename,stored_filename,mime_type,file_size,
                           broadcast_permission,permission_confirmed,created_at)
                           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?)""",
-                       (uuid.uuid4().hex[:16], player_name, player_tag, clan[0], clan[1], title,
+                       (public_id, player_name, player_tag, clan[0], clan[1], title,
                         notes, secure_filename(file.filename)[:180], stored_name,
                         mimetypes.guess_type(file.filename)[0] or "application/octet-stream",
                         file_size, broadcast_permission, utc_now()))
+            db.execute("INSERT INTO replay_scan_choice(public_id,mode,chosen_at) VALUES(?,?,?)", (public_id, scan_mode, utc_now()))
         except Exception:
             target.unlink(missing_ok=True)
             raise
+    note = " The player tag was left out because it didn’t look like a tag." if typed_tag and not player_tag else ""
     if is_xhr_request():
-        return jsonify(ok=True, message="Replay received. It is stored privately for the BNSN team to review."), 201
-    flash("Replay received. It is stored privately for the BNSN team to review.", "success")
+        return jsonify(ok=True, message="Replay received. It is stored privately for the BNSN team to review.", note=note.strip() or None), 201
+    flash("Replay received. It is stored privately for the BNSN team to review." + note, "success")
     return redirect(url_for("index"))
 
 
