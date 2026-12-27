@@ -1,5 +1,11 @@
 # Operations
 
+## December 27, 2026 — Newsroom report in parts, clans and dates
+
+- **Newsroom Parts v1.1:** `bnsn-export-parts` can be limited to chosen clans (`--clans`, `clans`) and a time (`--wars`, `--days`, `--today`, `--month`, `--since`, `period`). `--list` says which parts can (`filters`), and lists the clans. Parts that can't say so in a `NOTE:` line.
+- `newsroom_filter.py` runs the report programs with a shorter clan list or a later start. The programs and the full report did not change. Streaks are always counted over every war.
+- The player-recognition part no longer shows on how many days a player was active. That is private, and is still in the full report.
+
 ## December 27, 2026 — Newsroom report in parts
 
 - **Newsroom Parts v1.0:** `bnsn-export-parts` makes only the parts of the newsroom report somebody asks for, with the same programs as `bnsn-export`, which did not change. 30 parts and 6 saved choices; `--list` prints them as JSON, and `/var/lib/bnsn-cwl-players/newsroom-parts.json` holds the same list for the website and the apps. `--request` takes one JSON request on standard input and refuses what it does not know (exit code 2). Choosing clans and dates comes later.
