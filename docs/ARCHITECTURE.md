@@ -1,5 +1,12 @@
 # Architecture
 
+## December 27, 2026 — Replay analysis v1.4, one hourly limit for all scanning
+
+- **Replay Analysis v1.4:** one limit for scanning, meant for every kind of replay together: no new scan starts after 6 scans or 35 minutes of scanning in the last hour, "Analyze now" included. None starts while the server has under 1500 MB of memory free or is busy. By themselves, at most 30 a day (was 10).
+- `runs.json` keeps every scan of the last 7 days. `index.json` has `usage` with the counts, and `bnsn-replay-analysis status` prints them. Croquet has its own count, 0 until its scanner is added.
+- Scanner 3.5 from the Clash Replay Script chat, unchanged: 10 new icons, and levels are compared across frames and flagged when they differ.
+- An update leaves it on or off, as it was.
+
 ## December 26, 2026 — Replay analysis v1.3, scans by itself only what an admin ticked
 
 - **Replay Analysis v1.3:** by itself it scans only replays an admin uploaded with "scan automatically" ticked (`mode` is `auto` in `replay_scan_choice`, in the Replay Center's database). Any other replay waits until an admin asks, and is not in `index.json` before that.

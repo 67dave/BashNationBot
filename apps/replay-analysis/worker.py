@@ -9,6 +9,7 @@ import fcntl, hashlib, json, os, re, shutil, signal, subprocess, sys, time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
 CENTER = Path(os.environ.get('REPLAY_CENTER', '/var/lib/bnsn-replay-center'))
@@ -16,8 +17,12 @@ HOME = Path(os.environ.get('REPLAY_ANALYSIS', '/var/lib/bnsn-replay-analysis'))
 BUSY = Path(os.environ.get('REPLAY_BUSY', '/run/bnsn-replay-busy.json'))
 LIST = Path(os.environ.get('REPLAY_LIST', '/run/bnsn-replay-list.json'))
 SCANNER = Path(os.environ.get('REPLAY_SCANNER', HERE / 'dist/cocscan/cocscan.py'))
-VERSION = '3.4+core1'     # one line differs from the Clash Replay Script chat's 3.4
-PER_DAY, LONGEST_WAIT = 10, timedelta(hours=2)
+VERSION = '3.5.0'
+PER_DAY, LONGEST_WAIT = 30, timedelta(hours=2)
+# One limit for every kind of replay together, so scanning never slows Core or the website. "Analyze now" counts too.
+KINDS = ('clash', 'croquet')        # croquet is counted here as soon as its scanner is added
+PER_HOUR, MINUTES_PER_HOUR = 6, 35
+FREE_MEMORY_MB, BUSY_LOAD = int(os.environ.get('REPLAY_FREE_MEMORY_MB', 1500)), float(os.environ.get('REPLAY_BUSY_LOAD', 1.25))      # load for each processor
 SCAN_SECONDS = int(os.environ.get('REPLAY_SCAN_SECONDS', 900))
 LONGEST_VIDEO, FREE_DISK = 420, 5e9        # the server needs about 1.9 seconds for each second of video
 WORK_BYTES = int(os.environ.get('REPLAY_WORK_BYTES', 10**9))
@@ -29,6 +34,7 @@ ID = re.compile(r'[0-9a-f]{16}')
 
 def now(): return datetime.now(timezone.utc)
 def iso(t): return t.isoformat(timespec='seconds')
+def day(t): return (datetime.fromisoformat(t) if isinstance(t, str) else t).astimezone(ZoneInfo('America/New_York')).date()
 
 
 def save(path, data):
@@ -63,6 +69,40 @@ def seconds_long(video):
                        capture_output=True, text=True, timeout=60)
     try: return float(r.stdout)
     except ValueError: return None
+
+
+def runs(clock):
+    """Every scan of the last 7 days: kind, replay_id, started, seconds, state. Older ones are dropped."""
+    keep = clock - timedelta(days=7)
+    return [r for r in load(HOME / 'runs.json', []) if datetime.fromisoformat(r['started']) > keep]
+
+
+def used_last_hour(history, clock):
+    """(how many scans, how many minutes of scanning) in the last 60 minutes. A scan that was cut off counts until its time limit."""
+    since, count, seconds = clock - timedelta(hours=1), 0, 0
+    for r in history:
+        start = datetime.fromisoformat(r['started'])
+        end = start + timedelta(seconds=r['seconds'] if r['seconds'] is not None else SCAN_SECONDS)
+        count += start > since
+        seconds += max(0, (min(end, clock) - max(start, since)).total_seconds())
+    return count, seconds / 60
+
+
+def usage(history, clock):
+    count, minutes = used_last_hour(history, clock); today = day(clock)
+    starts = sorted(datetime.fromisoformat(r['started']) for r in history)
+    busiest = max((sum(s <= t < s + timedelta(hours=1) for t in starts) for s in starts), default=0)
+    return dict(last_hour=count, last_hour_minutes=round(minutes), hour_limit=PER_HOUR, hour_limit_minutes=MINUTES_PER_HOUR, busiest_hour_this_week=busiest,
+                today={k: sum(r['kind'] == k and day(r['started']) == today for r in history) for k in KINDS}, this_week={k: sum(r['kind'] == k for r in history) for k in KINDS})
+
+
+def server_busy():
+    """Why no scan should start right now, from what the whole server is doing. Returns (reason, whether waiting long enough overrules it)."""
+    try: free = next(int(l.split()[1]) for l in Path('/proc/meminfo').read_text().splitlines() if l.startswith('MemAvailable')) // 1024
+    except (OSError, StopIteration, ValueError): free = None
+    if free is not None and free < FREE_MEMORY_MB: return 'the server is low on memory', False
+    if os.getloadavg()[0] > BUSY_LOAD * (os.cpu_count() or 1): return 'the server is busy', True
+    return None, True
 
 
 def peak_mb():
@@ -151,9 +191,12 @@ def tick():
             job.update(state='waiting' if job['tries'] < 2 else 'failed', reason='it was cut off; trying once more' if job['tries'] < 2 else 'it was cut off twice')
     hand = load(HOME / 'by-hand.json', {}).get('replay_id')     # asked for on the server; works while switched off too
     (HOME / 'by-hand.json').unlink(missing_ok=True)
-    pressed = asked_on_the_website(listed) if settings.get('on') else []
-    for replay in ([hand] if hand in listed else []) or pressed[:1]:
-        state[replay] = dict(state='waiting', reason=None, since=iso(clock), tries=0, asked=True)
+    asked = {hand: clock} if hand in listed else {}
+    if settings.get('on'): asked = {**asked_on_the_website(listed), **asked}
+    for replay, when in asked.items():
+        job = state.get(replay, {})
+        if replay == hand or not (job.get('state') == 'waiting' and job['asked']):       # it can wait here for a while; keep its place in line
+            state[replay] = dict(state='waiting', reason=None, since=iso(min(when, clock)), tries=0, asked=True)
     if settings.get('on'):
         for replay, row in listed.items():
             if replay not in state and row.get('scan') == 'auto':     # ticked by an admin; everything else waits to be asked for
@@ -161,21 +204,28 @@ def tick():
     for replay, job in state.items():
         if job['state'] == 'waiting' and replay not in listed: job.update(state='removed', reason='the upload was deleted')
 
-    waiting = sorted((r for r, j in state.items() if j['state'] == 'waiting'), key=lambda r: (not state[r]['asked'], state[r]['since'], listed[r]['created_at']))
-    chosen, today = None, clock.date().isoformat()
-    used = sum(j.get('ran', '')[:10] == today and not j['asked'] for j in state.values())
-    busy = load(BUSY, {}).get('busy')
+    waiting = sorted((r for r, j in state.items() if j['state'] == 'waiting' and (settings.get('on') or r == hand)), key=lambda r: (r != hand, not state[r]['asked'], state[r]['since'], listed[r]['created_at']))
+    chosen, today, history = None, day(clock), runs(clock)
+    used = sum(day(r['started']) == today and not r['asked'] for r in history)
+    scans, minutes = used_last_hour(history, clock)
+    busy, (load_reason, may_pass) = load(BUSY, {}).get('busy'), server_busy() if waiting else (None, True)
     for replay in waiting:
         job, late = state[replay], clock - datetime.fromisoformat(state[replay]['since']) > LONGEST_WAIT
         if shutil.disk_usage(HOME).free < FREE_DISK: job['reason'] = 'waiting: the server is low on disk space'
+        elif replay == hand: chosen = replay; break                 # Dave, on the server itself
+        elif load_reason and not (may_pass and late): job['reason'] = f'waiting: {load_reason}'
+        elif scans >= PER_HOUR or minutes >= MINUTES_PER_HOUR: job['reason'] = f'waiting: {scans} scans and {minutes:.0f} minutes of scanning in the last hour'
         elif job['asked']: chosen = replay; break
-        elif used >= PER_DAY: job['reason'] = f'waiting for tomorrow: {PER_DAY} replays were analyzed today'
+        elif used >= PER_DAY: job['reason'] = f'waiting for tomorrow: {PER_DAY} replays were scanned by themselves today'
         elif busy and not late: job['reason'] = f'waiting for a quiet moment: {busy}'
         else: chosen = replay; break
     if chosen:
         state[chosen].update(state='running', reason=None, tries=state[chosen]['tries'] + 1, ran=iso(clock)); publish(state, listed)
+        this = dict(kind='clash', replay_id=chosen, started=iso(clock), seconds=None, state='running', asked=state[chosen]['asked'])
+        history.append(this); save(HOME / 'runs.json', history)
         (HOME / 'requests' / chosen).unlink(missing_ok=True)        # the page now shows "running" instead of "Asked for"
         result = analyze(listed[chosen])
+        this.update(seconds=result['took_seconds'], state=result['state']); save(HOME / 'runs.json', history)
         if result['kept_draft']: state[chosen].update(state='draft', reason=f"the earlier draft was kept; the new try failed: {result['reason']}")
         else: state[chosen].update(state=result['state'], reason=result['reason'])
         print(chosen, result['state'], result['reason'] or '', f"{result['took_seconds']} seconds, {result['peak_memory_mb']} MB")
@@ -183,23 +233,23 @@ def tick():
 
 
 def asked_on_the_website(listed):
-    """Replays with the website's "Analyze now" file, oldest first. Only the file's name counts, never what is in it."""
-    found = []
+    """Replays with the website's "Analyze now" file, and when it was pressed. Only the file's name counts, never what is in it."""
+    found = {}
     try: entries = list(os.scandir(HOME / 'requests'))
     except FileNotFoundError: return found
     for e in entries:
         if e.is_dir(follow_symlinks=False): continue
-        if ID.fullmatch(e.name) and e.name in listed: found.append((e.stat(follow_symlinks=False).st_mtime, e.name))
+        if ID.fullmatch(e.name) and e.name in listed: found[e.name] = datetime.fromtimestamp(e.stat(follow_symlinks=False).st_mtime, timezone.utc)
         elif not e.name.endswith('.part'): os.unlink(e.path)
-    return [name for _, name in sorted(found)]
+    return found
 
 
 def publish(state, listed):
     with one_at_a_time():
-        on, index = switched_on(), load(HOME / 'index.json', {})
-        if load(HOME / 'state.json', None) == state and index.get('scan_choice') is on: return
+        on, index, count = switched_on(), load(HOME / 'index.json', {}), usage(runs(now()), now())
+        if load(HOME / 'state.json', None) == state and index.get('scan_choice') is on and index.get('usage') == count: return
         save(HOME / 'state.json', state)
-        save(HOME / 'index.json', dict(schema_version=1, scan_choice=on, generated_at=iso(now()), replays=[
+        save(HOME / 'index.json', dict(schema_version=1, scan_choice=on, usage=count, generated_at=iso(now()), replays=[
             dict(replay_id=r, state=j['state'], reason=j['reason'], waiting_since=j['since'], title=(listed.get(r) or {}).get('replay_title')) for r, j in state.items()]))
 
 

@@ -285,6 +285,7 @@ operations.mkdir(exist_ok=True)
 
 utilities = [
     Path("/usr/local/bin/bnsn-export"),
+    Path("/usr/local/bin/bnsn-export-parts"),
     Path("/usr/local/bin/bash-nation-backup"),
 ]
 

@@ -1,0 +1,7 @@
+#!/bin/bash
+# The newsroom report, only the parts asked for:  bnsn-export-parts --list | --preset NAME | PART [PART ...] | --request < request.json
+# Always runs as Core's own account, one at a time, and lets everything else go first.
+set -euo pipefail
+cd /opt/bash-nation-bot
+RUN=(flock -w 600 -E 75 data/newsroom_parts.lock nice -n 15 .venv/bin/python -B newsroom_parts.py "$@")
+if [[ $EUID == 0 ]]; then exec runuser -u bashbot -- env HOME=/tmp "${RUN[@]}"; else exec "${RUN[@]}"; fi

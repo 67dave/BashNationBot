@@ -1,5 +1,9 @@
 # Integration interfaces
 
+## December 27, 2026 — Newsroom report in parts
+
+- **Newsroom Parts v1.0:** `bnsn-export-parts` makes only the parts of the newsroom report somebody asks for, with the same programs as `bnsn-export`, which did not change. 30 parts and 6 saved choices; `--list` prints them as JSON, and `/var/lib/bnsn-cwl-players/newsroom-parts.json` holds the same list for the website and the apps. `--request` takes one JSON request on standard input and refuses what it does not know (exit code 2). Choosing clans and dates comes later.
+
 ## December 26, 2026 — War alerts file lists its covered clans
 
 - **Covered Clans v1.0:** `war-alerts.json` has a top-level `clans` list: `clan_tag`, `clan_name`, `regular` and `cwl` (true or false). It says which clans the file covers, even when they have no war. Use it instead of the clans in `wars`. No other field changed.

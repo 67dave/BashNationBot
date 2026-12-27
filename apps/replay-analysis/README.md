@@ -1,15 +1,15 @@
-# Replay analysis v1.3, scans by itself only what an admin ticked
+# Replay analysis v1.4, one hourly limit for all scanning
 
-Updates v1.1 or v1.2 and leaves it switched off. It has everything that was in v1.2: its own account for the scanner, no access to the upload database, disk limits and scanner 3.4. Finished drafts stay. Made for the "scan automatically" checkbox in Website v0.212 (#122).
+Updates v1.3. Automatic scanning stays on or off, as it was. Finished drafts stay.
 
-- **Ticked:** scanned by itself, one at a time, at most 10 a day, not while Core is busy.
-- **Not ticked, uploaded by someone else, or uploaded before the checkbox existed:** waits until an admin presses "Analyze now". Until then it is not in `index.json`.
-- "Analyze now" and `bnsn-replay-analysis again <replay id>` work for every replay.
-- `index.json` has a new line, `scan_choice`. It is true while analysis is on, and the upload page shows the checkbox only then.
-- It works with the website before and after v0.212. Before it, nothing is scanned by itself.
+- **One limit for everything:** no new scan starts after 6 scans or 35 minutes of scanning in the last hour. "Analyze now" counts too, and goes first. Croquet will share this limit once its scanner is added; it is not in this release.
+- **The server comes first:** no scan starts with less than 1500 MB of memory free, or while the server is busy.
+- **Counts:** `bnsn-replay-analysis status` shows the last hour, today, the last 7 days and the busiest hour. The website can read them from `usage` in `index.json`.
+- **Up to 30 a day by themselves** (was 10), because the hourly limit now protects the server.
+- **Scanner 3.5** from the Clash Replay Script chat: 10 new icons, and a level that differs between frames is flagged.
 
-Commands on the server: `bnsn-replay-analysis status`, `test`, `on`, `off`, `again <replay id>`.
+Commands on the server: `bnsn-replay-analysis status`, `test`, `on`, `off`, `again <replay id>`. A test on the server ignores the limits but is counted.
 
-`bash run.sh rollback` puts the earlier version back, switched off. **Don't switch v1.1 or v1.2 on:** they scan every new upload.
+`bash run.sh rollback` puts v1.3 back.
 
-Tests: `test_worker.py` (19).
+Tests: `test_worker.py` (23).
