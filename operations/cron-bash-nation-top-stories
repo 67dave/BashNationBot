@@ -1,0 +1,1 @@
+9,39 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/flock -n data/top_stories.lock /usr/bin/timeout 180s /usr/bin/nice -n 15 .venv/bin/python -B top_stories.py --export >> data/top_stories.log 2>&1

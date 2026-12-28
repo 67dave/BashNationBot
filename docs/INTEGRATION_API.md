@@ -1,5 +1,14 @@
 # Integration interfaces
 
+## December 28, 2026 — Newsroom report in parts, Top stories, with a file for the website and the apps
+
+- **Top Stories v1.3** (holds Newsroom Parts v1.2): new part `top-stories` (preset `stories`, and first in `daily`): the best stories of finished regular wars, CWL wars, hero upgrades and donation totals, ranked by plain rules in `top_stories.py`. No AI. It takes clans, dates and wars; without dates, the last 7 days.
+- Points and variety rules are at the top of `top_stories.py`. Every story has a fixed `id`, for remembering later what aired.
+- It reads the same checked attack lists as the war report. A war that cannot be checked is left out, and the page says so. CWL, upgrades and donations run in a process of their own, because Core and the war app both have a `war_intelligence.py`.
+- `/etc/cron.d/bash-nation-top-stories` writes `/var/lib/bnsn-cwl-players/top-stories.json` (group `bnsn-online-admin`, 640) at 9 and 39 minutes past the hour. When the data cannot be read, the old file stays.
+- It reads `/var/lib/bnsn-followed-clans/story-choices.json`, written by the website: `use`, `skip` or `aired` for a story `id`. Without that file nothing changes. A file that cannot be read is ignored, and the page says so.
+- Private and never in it: online times, activity days, joins and leaves.
+
 ## December 28, 2026 — Newsroom report in parts, Top stories
 
 - **Newsroom Parts v1.2:** new part `top-stories` (preset `stories`, and first in `daily`): the best stories of finished regular wars, CWL wars, hero upgrades and donation totals, ranked by plain rules in `top_stories.py`. No AI. It takes clans, dates and wars; without dates, the last 7 days.
