@@ -30,6 +30,7 @@ def own(name): return ('own', name)
 
 # id: (group, name, what you get, which clans, private, where it comes from)
 PARTS = {
+ 'top-stories':        ('Stories and replays', 'Top stories', 'The best stories of finished wars, CWL and upgrades, ranked by plain rules, with proof', 'All tracked clans', 0, [run('TOP STORIES', 'top_stories.py')]),
  'war-live':           ('Regular wars', 'Live wars', 'Wars going on now, CWL included: score, end time and whether the result is certain', FAMILY, 0, [inside('LIVE WAR STATUS', 'END LIVE WAR STATUS')]),
  'war-matchups':       ('Regular wars', 'Town Hall matchups', 'Town Halls on both sides of the current or latest regular war', FAMILY, 0, [inside('TOWN HALL MATCHUPS', 'END TOWN HALL MATCHUPS')]),
  'war-results':        ('Regular wars', 'Results', 'Finished regular wars: score, destruction, unused attacks and achievements', FAMILY, 0, [inside('AROUND THE FAMILY — WAR RESULTS & LATEST DEVELOPMENTS', 'END AROUND THE FAMILY SUMMARY')]),
@@ -62,7 +63,8 @@ PARTS = {
  'data-health':        ('About the data', 'Data check', 'When each kind of data was last collected', 'All tracked clans', 0, [own('health')]),
 }
 PRESETS = {
- 'daily':        ('Daily broadcast', ['war-live', 'war-results', 'war-play-by-play', 'war-streaks', 'player-upgrades', 'headlines', 'story-radar']),
+ 'stories':      ('Top stories, one page', ['top-stories']),
+ 'daily':        ('Daily broadcast', ['top-stories', 'war-live', 'war-results', 'war-play-by-play', 'war-streaks', 'player-upgrades', 'headlines', 'story-radar']),
  'war-short':    ('Wars, for a Short', ['war-results', 'war-play-by-play', 'war-matchups']),
  'war-preview':  ('War preview', ['war-live', 'war-matchups', 'war-history', 'war-streaks']),
  'cwl-day':      ('CWL day', ['home-battle', 'cwl-standings', 'cwl-race', 'cwl-clinching', 'cwl-players']),
@@ -72,9 +74,9 @@ PRESETS = {
 
 
 # Which parts can be limited to clans (c), to a time (d) and to whole wars (w). The others always come complete, and say so.
-FILTERS = {'war-live': 'c', 'war-matchups': 'c', 'war-results': 'cdw', 'war-play-by-play': 'cdw', 'war-streaks': 'c', 'war-notes': 'c', 'cwl-moments': 'c',
+FILTERS = {'top-stories': 'cdw', 'war-live': 'c', 'war-matchups': 'c', 'war-results': 'cdw', 'war-play-by-play': 'cdw', 'war-streaks': 'c', 'war-notes': 'c', 'cwl-moments': 'c',
            'player-upgrades': 'cd', 'player-recognition': 'cd', 'player-achievements': 'c', 'story-radar': 'cd'}
-PARTLY = {'player-recognition': 'The dates apply to upgrades and donations. Rising stars always compare the latest CWL attacks.', 'story-radar': 'The dates apply to upgrades. The war numbers cover the CWL season.'}
+PARTLY = {'player-recognition': 'The dates apply to upgrades and donations. Rising stars always compare the latest CWL attacks.', 'top-stories': 'Streaks are counted over every war. Donations have no dates, so they are left out.', 'story-radar': 'The dates apply to upgrades. The war numbers cover the CWL season.'}
 ALWAYS = {'recognition_intelligence.py'}        # through newsroom_filter.py even without a filter: it leaves out activity days, which are private
 
 
@@ -267,7 +269,9 @@ OWN = dict(matchups=matchups, attacks=attacks, donations=donations, approved=app
 
 def piece(source, programs, clans=None, period=None):
     """One piece of a part, already limited to what its part can do. Returns (text, why it failed or None)."""
-    if source[0] != 'own' and (clans is not None or period or source[1][0] in ALWAYS):
+    if source[0] == 'run' and source[1][0] == 'top_stories.py':        # it chooses clans and dates itself
+        source = (source[0], [str(Path(__file__).resolve().with_name('top_stories.py')), json.dumps(dict(clans=clans, **(period or {})), sort_keys=True)], *source[2:])
+    elif source[0] != 'own' and (clans is not None or period or source[1][0] in ALWAYS):
         source = (source[0], [str(Path(__file__).resolve().with_name('newsroom_filter.py')), json.dumps(dict(program=source[1][0], args=source[1][1:], clans=clans, **(period or {})), sort_keys=True)], *source[2:])
     if source[0] == 'own':
         try: return '\n'.join(OWN[source[1]]()) + '\n', None

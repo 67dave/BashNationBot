@@ -1,5 +1,12 @@
 # Selected verified milestones
 
+## December 28, 2026 — Newsroom report in parts, Top stories
+
+- **Newsroom Parts v1.2:** new part `top-stories` (preset `stories`, and first in `daily`): the best stories of finished regular wars, CWL wars, hero upgrades and donation totals, ranked by plain rules in `top_stories.py`. No AI. It takes clans, dates and wars; without dates, the last 7 days.
+- Points and variety rules are at the top of `top_stories.py`. Every story has a fixed `id`, for remembering later what aired.
+- It reads the same checked attack lists as the war report. A war that cannot be checked is left out, and the page says so. CWL, upgrades and donations run in a process of their own, because Core and the war app both have a `war_intelligence.py`.
+- Private and never in it: online times, activity days, joins and leaves.
+
 ## December 27, 2026 — Newsroom report in parts, clans and dates
 
 - **Newsroom Parts v1.1:** `bnsn-export-parts` can be limited to chosen clans (`--clans`, `clans`) and a time (`--wars`, `--days`, `--today`, `--month`, `--since`, `period`). `--list` says which parts can (`filters`), and lists the clans. Parts that can't say so in a `NOTE:` line.
