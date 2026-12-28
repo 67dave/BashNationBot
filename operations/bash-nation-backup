@@ -143,6 +143,11 @@ backup_extra \
     "$BASE/data/discord/bot.db" \
     "$BASE/backups/discord/bot-$STAMP.db"
 
+# CWL of the clans Dave adds on the Covered clans page. The game drops a season after a while.
+backup_extra \
+    "$BASE/data/covered/covered_cwl.db" \
+    "$BASE/backups/covered/covered_cwl-$STAMP.db"
+
 # The only full copy of the family clans' regular-war history is this folder of
 # JSON files, not a database.
 backup_regular_wars() {
@@ -198,7 +203,7 @@ for folder in family special featured records cwl_rules broadcast_archive; do
 done
 
 # These are kept for 30 days.
-for folder in qualification competitive_ledger war_alerts discord; do
+for folder in qualification competitive_ledger war_alerts discord covered; do
     if [ -d "$BASE/backups/$folder" ]; then
         find "$BASE/backups/$folder" \
             -maxdepth 1 -type f -name '*.db' \

@@ -1,5 +1,12 @@
 # Selected verified milestones
 
+## December 28, 2026 — Full CWL for covered clans
+
+- **Covered Clans CWL v1.0:** `covered_cwl.py` reads the website's `/var/lib/bnsn-followed-clans/covered-clans.json` (at most 10 clans) and collects each clan's whole league group. A new clan needs no release. `/etc/cron.d/bash-nation-covered-cwl` runs it at 8, 18, 28... minutes past the hour; finished wars are asked for once.
+- It has its own database, `data/covered/covered_cwl.db`, with the same tables as `bash_cwl.db`, in the nightly backup for 30 days. Its log is next to it.
+- It writes `/var/lib/bnsn-cwl-players/covered-cwl.json` (group `bnsn-online-admin`, 640). Clan states: `waiting`, `no_group`, `collecting`, `ready`. Only `ready` clans have numbers. A broken list from the website leaves the old file alone.
+- Player rankings (`cwl_player_export.py`) do not include these clans yet.
+
 ## December 28, 2026 — Newsroom report in parts, Top stories, with a file for the website and the apps
 
 - **Top Stories v1.3** (holds Newsroom Parts v1.2): new part `top-stories` (preset `stories`, and first in `daily`): the best stories of finished regular wars, CWL wars, hero upgrades and donation totals, ranked by plain rules in `top_stories.py`. No AI. It takes clans, dates and wars; without dates, the last 7 days.

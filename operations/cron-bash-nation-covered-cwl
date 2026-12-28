@@ -1,0 +1,1 @@
+8-58/10 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/timeout 300s /usr/bin/nice -n 10 .venv/bin/python -B covered_cwl.py >> data/covered/covered_cwl.log 2>&1
