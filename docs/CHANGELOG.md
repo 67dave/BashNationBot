@@ -1,5 +1,12 @@
 # Selected verified milestones
 
+## December 28, 2026 — Settings for one giveaway
+
+- **Giveaway Settings v1.0:** a giveaway's `rules_json` can also hold `starts_at`, `ends_at`, `lock_early`, `excluded`, `cwl_limit` and `full_wars_only`. Without them nothing changes. The settings are listed at the top of `giveaway_eligibility.py`.
+- `giveaway_eligibility.window(month, rules)` gives the first and last moment for the end of a war, `lock_from(month, rules)` the first moment a giveaway may lock: with `lock_early`, 47 hours before the end. `readiness` then still wants a war record seen after that moment, and every war that ends in time to be final.
+- `giveaway_setup.py show | compare | set`, run as `bashbot`, reads or changes one open giveaway. A change needs a new confirmation of the rules in Discord. The Discord rules command keeps these settings.
+- Today's rules: a war counts when at least one attack was used, and one missed attack makes it a missed war as well. All CWL wars count.
+
 ## December 28, 2026 — Full CWL for covered clans
 
 - **Covered Clans CWL v1.0:** `covered_cwl.py` reads the website's `/var/lib/bnsn-followed-clans/covered-clans.json` (at most 10 clans) and collects each clan's whole league group. A new clan needs no release. `/etc/cron.d/bash-nation-covered-cwl` runs it at 8, 18, 28... minutes past the hour; finished wars are asked for once.

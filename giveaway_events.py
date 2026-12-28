@@ -113,7 +113,40 @@ def audit(db, event_id, action, actor, detail):
     ))
 
 
+def validate_settings(rules):
+
+    for key in ("starts_at", "ends_at"):
+
+        if rules.get(key) is not None:
+
+            moment = datetime.fromisoformat(rules[key])
+
+            if moment.tzinfo is None:
+                raise ValueError("A date needs a time zone.")
+
+    for key in ("lock_early", "full_wars_only"):
+
+        if type(rules.get(key, False)) is not bool:
+            raise ValueError(f"Invalid setting: {key}")
+
+    limit = rules.get("cwl_limit")
+
+    if limit is not None and (type(limit) is not int or limit < 0):
+        raise ValueError("Invalid CWL limit.")
+
+    excluded = rules.get("excluded", {})
+
+    if not isinstance(excluded, dict) or not all(
+        isinstance(t, str) and t.startswith("#")
+        and isinstance(n, str)
+        for t, n in excluded.items()
+    ):
+        raise ValueError("Invalid exclusion.")
+
+
 def validate_rules(rules):
+
+    validate_settings(rules)
 
     if rules["miss_mode"] != "wars":
         raise ValueError(
@@ -260,6 +293,18 @@ def events(guild):
 
 
 def update_rules(guild, event_id, rules, actor):
+
+    # The Discord command only knows the thresholds:
+    # keep this giveaway's own settings when it leaves them out.
+    kept = get(guild, event_id)["rules"]
+    rules = {
+        **{
+            key: kept[key]
+            for key in eligibility.SETTINGS
+            if key in kept
+        },
+        **rules
+    }
 
     validate_rules(rules)
 

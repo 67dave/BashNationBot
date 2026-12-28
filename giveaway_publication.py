@@ -71,8 +71,8 @@ def schedule(guild, event_id, value, actor):
 
     event = events.get(guild, event_id)
 
-    _, month_end = eligibility.month_bounds(
-        event["month"]
+    month_end = eligibility.lock_from(
+        event["month"], event["rules"]
     )
 
     if scheduled < month_end:

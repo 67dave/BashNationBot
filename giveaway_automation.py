@@ -44,13 +44,17 @@ def readiness(guild, event_id):
     if not event["rules_confirmed"]:
         return False, "Eligibility rules not confirmed."
 
-    start, end = eligibility.month_bounds(
-        event["month"]
+    start, end = eligibility.window(
+        event["month"], event["rules"]
+    )
+
+    opens = eligibility.lock_from(
+        event["month"], event["rules"]
     )
 
     current = now()
 
-    if current < end:
+    if current < opens:
         return False, "Qualification month still open."
 
     with closing(eligibility.connect()) as db:
@@ -91,7 +95,12 @@ def readiness(guild, event_id):
                 current - observation
             ).total_seconds()
 
-            if 0 <= age <= MAX_OBSERVATION_AGE:
+            # Seen after the opening moment: a war found before it
+            # is then already on record.
+            if (
+                0 <= age <= MAX_OBSERVATION_AGE
+                and observation >= opens
+            ):
                 recent_observation = True
 
             deadline = eligibility.timestamp(

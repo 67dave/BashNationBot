@@ -4,7 +4,7 @@ import json
 import sqlite3
 
 from pathlib import Path
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 from contextlib import closing
 
@@ -86,6 +86,46 @@ def month_bounds(month):
     )
 
 
+# One giveaway can have settings of its own next to its rules. Without them nothing changes.
+#   starts_at, ends_at   other limits than the calendar month, for the end of a war
+#   lock_early           may lock as soon as no new regular war can still end in time
+#   excluded             {player tag: name}, for this giveaway only
+#   cwl_limit            the most CWL wars that count
+#   full_wars_only       a war counts only when every attack was used
+SETTINGS = (
+    "starts_at", "ends_at", "lock_early",
+    "excluded", "cwl_limit", "full_wars_only"
+)
+
+# 23 hours of preparation and 24 hours of battle.
+REGULAR_WAR = timedelta(hours=47)
+
+
+def window(month, rules=None):
+
+    start, end = month_bounds(month)
+    rules = rules or {}
+
+    if rules.get("starts_at"):
+        start = timestamp(rules["starts_at"])
+
+    if rules.get("ends_at"):
+        end = timestamp(rules["ends_at"])
+
+    return start, end
+
+
+def lock_from(month, rules=None):
+    """The first moment this giveaway may lock."""
+
+    _, end = window(month, rules)
+
+    if (rules or {}).get("lock_early"):
+        return end - REGULAR_WAR
+
+    return end
+
+
 def qualify(total, regular, misses, rules=None):
 
     rules = rules or DEFAULT_RULES
@@ -127,9 +167,9 @@ def qualify(total, regular, misses, rules=None):
     }
 
 
-def load_wars(month):
+def load_wars(month, rules=None):
 
-    start, end = month_bounds(month)
+    start, end = window(month, rules)
 
     wars = {}
     issues = []
@@ -353,7 +393,7 @@ def collect(month=None, rules=None):
     ):
         raise ValueError("Invalid missed attack rule")
 
-    wars, issues = load_wars(month)
+    wars, issues = load_wars(month, rules)
 
     observed, roster = current_roster()
 
@@ -408,7 +448,21 @@ def collect(month=None, rules=None):
             # A war counts toward participation
             # when at least one attack was used.
 
-            if used > 0:
+            enough = (
+                used == allowed
+                if rules.get("full_wars_only")
+                else used > 0
+            )
+
+            if (
+                enough
+                and war["kind"] == "CWL"
+                and rules.get("cwl_limit") is not None
+                and p["cwl"] >= rules["cwl_limit"]
+            ):
+                enough = False
+
+            if enough:
 
                 p["total"] += 1
 
@@ -454,6 +508,13 @@ def collect(month=None, rules=None):
 
             p["eligible"] = False
             p["status"] = "DATA REVIEW REQUIRED"
+
+        if tag in (rules.get("excluded") or {}):
+
+            # What it would have been stays in the private evidence.
+            p["status_without_exclusion"] = p["status"]
+            p["eligible"] = False
+            p["status"] = "EXCLUDED FROM THIS GIVEAWAY"
 
     return {
         "month": month,

@@ -51,8 +51,8 @@ def freeze(
     if not event["rules_confirmed"]:
         raise ValueError("Confirm the rules first.")
 
-    _, end = eligibility.month_bounds(
-        event["month"]
+    end = eligibility.lock_from(
+        event["month"], event["rules"]
     )
 
     if now() < end:
