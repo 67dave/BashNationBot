@@ -1,5 +1,11 @@
 # Selected verified milestones
 
+## December 29, 2026 — One list for added clans
+
+- **One Clan List v1.0:** `cwl_opponent_follow.py` also starts regular-war tracking for the clans in `covered-cwl.json`, once the game has confirmed them. They get the origin `independent` and the reason `around_the_world`, so they never make room for opponents. It runs every 10 minutes instead of hourly.
+- Taking a clan off the website's page stops its CWL collection. Its regular-war tracking stays.
+- On December 28, `atw_activation_v1` was empty: no approved clan request from the website had ever reached Core.
+
 ## December 28, 2026 — Settings for one giveaway
 
 - **Giveaway Settings v1.0:** a giveaway's `rules_json` can also hold `starts_at`, `ends_at`, `lock_early`, `excluded`, `cwl_limit` and `full_wars_only`. Without them nothing changes. The settings are listed at the top of `giveaway_eligibility.py`.
