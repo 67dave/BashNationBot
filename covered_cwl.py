@@ -29,7 +29,8 @@ BASE = Path(__file__).resolve().parent
 DB = BASE / 'data/covered/covered_cwl.db'
 LIST = Path('/var/lib/bnsn-followed-clans/covered-clans.json')
 OUT = Path('/var/lib/bnsn-cwl-players/covered-cwl.json')
-LIMIT = 10                      # the same number as the Covered clans page
+LIMIT = 20                      # the same number as the Covered clans page
+BUDGET = 230                    # seconds for one run; cron stops it at 300, and the file must still be written
 PAUSE = 0.15
 TAG = re.compile(r'#[0289PYLQGRJCUV]{3,15}')
 STATES = ('preparation', 'inWar', 'warEnded')
@@ -89,7 +90,14 @@ def war_tags(group):
                 yield number, tag
 
 
-def collect_clan(tag, name, token, get, done):
+def oldest_first(clans):
+    """New clans, then the one checked longest ago, so a run that is short of time never skips the same clans."""
+    with closing(connect()) as db:
+        seen = dict(db.execute('SELECT clan_tag, checked_at FROM covered_status').fetchall())
+    return sorted(clans.items(), key=lambda item: seen.get(item[0]) or '')
+
+
+def collect_clan(tag, name, token, get, done, end=float('inf')):
     clan = get('/clans/' + quote(tag, safe=''), token)
     name = clan.get('name') or name
     with closing(connect()) as db, db:
@@ -118,6 +126,8 @@ def collect_clan(tag, name, token, get, done):
         for number, war_tag in war_tags(group):
             if war_tag in ended:
                 continue
+            if time.monotonic() > end:          # the next run goes on from here
+                break
             try:
                 try:
                     war = get('/clanwarleagues/wars/' + quote(war_tag, safe=''), token)
@@ -150,10 +160,13 @@ def collect(get=None, token=None):
         token = dotenv_values(BASE / '.env').get('COC_API_TOKEN')
     if not token:
         raise RuntimeError('COC_API_TOKEN missing')
-    done, failed = set(), 0
-    for tag, name in clans.items():
+    done, failed, start = set(), 0, time.monotonic()
+    for place, (tag, name) in enumerate(oldest_first(clans)):
+        if time.monotonic() - start > BUDGET:
+            print(f'Out of time: {len(clans) - place} clans wait for the next run')
+            break
         try:
-            collect_clan(tag, name, token, get or engine.api_get, done)
+            collect_clan(tag, name, token, get or engine.api_get, done, start + BUDGET)
         except Exception as exc:                 # one clan never stops the others
             failed += 1
             print('Clan not collected this time:', tag, reason(exc))
@@ -161,7 +174,7 @@ def collect(get=None, token=None):
                 known = db.execute('SELECT 1 FROM covered_status WHERE clan_tag=?', (tag,)).fetchone()
             if not known:
                 set_status(tag, name, 'waiting')
-    print(f'Covered clans: {len(clans)}, failed: {failed}')
+    print(f'Covered clans: {len(clans)}, failed: {failed}, {time.monotonic() - start:.0f} seconds')
     return failed
 
 

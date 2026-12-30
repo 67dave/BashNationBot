@@ -216,7 +216,7 @@ def inject_template_values():
 
 @app.before_request
 def csrf_protect():
-    if request.method == "POST":
+    if request.method == "POST" and request.endpoint != "app_upload":  # an app has no form or cookie; its one-time pass is checked there
         expected = session.get("csrf_token", "")
         supplied = request.form.get("csrf_token", "")
         if not expected or not supplied or not hmac.compare_digest(expected, supplied):
@@ -279,6 +279,95 @@ def index():
     with connect_db() as db:
         used = used_storage(db)
     return render_template("index.html", used=used, quota=STORAGE_QUOTA, max_file=UPLOAD_LIMIT)
+
+
+# ---- v0.237 uploads from the apps and chats: the BNSN admin gives a pass for one replay, the video itself comes here as the whole body
+def ask_pass(ticket: str) -> tuple[dict | None, bool]:
+    """(what the pass is for or None, whether the admin answered)."""
+    if not 20 <= len(ticket) <= 200:
+        return None, True
+    try:
+        call = urllib.request.Request(ADMIN_API, data=json.dumps({"upload": ticket}).encode(), headers={"Content-Type": "application/json", "Host": "bnsn.online"})
+        with urllib.request.urlopen(call, timeout=5) as reply:
+            data = json.loads(reply.read(20_000))
+        return (data, True) if isinstance(data, dict) and re.fullmatch(r"[0-9a-f]{16}", str(data.get("public_id"))) else (None, False)
+    except urllib.error.HTTPError as exc:
+        return None, exc.code == 401
+    except (OSError, ValueError):
+        return None, False
+
+
+def app_answer(http: int, code: str, message: str, **more):
+    response = jsonify(ok=http < 300, code=code, message=message, **more)
+    response.headers["Cache-Control"] = "no-store"
+    if http == 503:
+        response.headers["Retry-After"] = "30"
+    return response, http
+
+
+@app.route("/upload/app", methods=["POST", "PUT"])
+def app_upload():
+    what, answered = ask_pass(request.headers.get("X-Upload-Ticket", ""))
+    if not answered:
+        return app_answer(503, "try_later", "BNSN is busy right now. Send the same upload again in a minute.")
+    if not what:
+        return app_answer(401, "bad_pass", "This upload pass isn’t valid any more. Ask bnsn.online for a new one.")
+    public_id, size = what["public_id"], request.content_length
+    have = lambda db: db.execute("SELECT 1 FROM replays WHERE public_id=?", (public_id,)).fetchone()
+    with connect_db() as db:
+        if have(db):
+            return app_answer(200, "already", "BNSN already has this replay.", id=public_id)
+        if not size or size > UPLOAD_LIMIT:
+            return app_answer(411 if size is None else 413, "size", "The video must be between 1 byte and 1 GB, and the request must say its length.")
+        if what.get("bytes") and what["bytes"] != size:
+            return app_answer(400, "wrong_size", "This isn’t the size that was announced. Send the video file itself as the body, not a form.")
+        full = no_room(db, size)
+    if full:
+        return app_answer(507, "full", full)
+    end = str(what.get("ending", "")).lower()
+    if end not in ALLOWED_EXTENSIONS:
+        return app_answer(400, "kind", "Use an MP4, MOV, WebM, or M4V video.")
+    stored_name = f"{uuid.uuid4().hex}.{end}"
+    target, digest, got, start = Path(app.config["STORAGE_DIR"]) / stored_name, hashlib.sha256(), 0, b""
+    kept = False
+    try:
+        with target.open("xb") as out:
+            while got < size:
+                chunk = request.stream.read(min(1024 * 1024, size - got))
+                if not chunk:
+                    break
+                start = start or chunk[:12]
+                digest.update(chunk)
+                out.write(chunk)
+                got += len(chunk)
+        if got != size:
+            return app_answer(400, "cut_off", "The upload stopped early. Send it again with the same pass.")
+        if not (start.startswith(b"\x1a\x45\xdf\xa3") if end == "webm" else start[4:8] in (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot")):
+            return app_answer(400, "not_video", "This isn’t a video file. Send the video file itself as the body, not a form.")
+        if what.get("sha256") and what["sha256"] != digest.hexdigest():
+            return app_answer(400, "damaged", "The video arrived damaged. Send it again with the same pass.")
+        with connect_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if have(db):
+                return app_answer(200, "already", "BNSN already has this replay.", id=public_id)
+            full = no_room(db, 0) if used_storage(db) + size <= STORAGE_QUOTA else no_room(db, size)  # the file is on the disk already
+            if full:
+                return app_answer(507, "full", full)
+            text = lambda key, most: str(what.get(key) or "")[:most]
+            db.execute("""INSERT INTO replays(public_id,player_name,player_tag,clan_name,clan_tag,
+                          replay_title,notes,original_filename,stored_filename,mime_type,file_size,
+                          broadcast_permission,permission_confirmed,created_at)
+                          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?)""",
+                       (public_id, text("player_name", 80), clean_player_tag(text("player_tag", 80)), text("clan_name", 80), text("clan_tag", 20), text("title", 100),
+                        text("notes", 1000), secure_filename(text("file_name", 180)) or stored_name, stored_name, mimetypes.guess_type(stored_name)[0] or "video/mp4",
+                        size, "yes" if what.get("broadcast_permission") is True else "no", utc_now()))
+            scan_mode = "auto" if what.get("analyze") is True and scan_choice_ready() else "manual"
+            db.execute("INSERT INTO replay_scan_choice(public_id,mode,chosen_at) VALUES(?,?,?)", (public_id, scan_mode, utc_now()))
+        kept = True
+    finally:
+        if not kept:
+            target.unlink(missing_ok=True)
+    return app_answer(201, "received", "Replay received.", id=public_id, status="New", scan=scan_mode, bytes=size)
 
 
 def render_upload_form(status: int):

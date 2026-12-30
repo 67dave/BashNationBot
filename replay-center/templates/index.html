@@ -10,11 +10,17 @@
 
 <section class="recording-tips" aria-labelledby="recording-tips-heading">
   <div class="eyebrow">MAKE YOUR REPLAY EASY TO USE</div>
-  <h2 id="recording-tips-heading">Quick recording tips</h2>
+  <h2 id="recording-tips-heading">Before you stop recording</h2>
+  <div class="trusted-box" id="show-details" style="padding:16px 18px">
+    <p style="font-size:16px;line-height:1.5;color:#f4f7f4">On the results screen after the attack, keep recording and show us two things:</p>
+    <p style="font-size:16px;line-height:1.5;margin-top:10px"><strong class="green">1. Every hero.</strong> Tap the small “i” on each hero, one at a time. Wait about 2 seconds, so we can read the hero’s level and both equipment levels.</p>
+    <p style="font-size:16px;line-height:1.5;margin-top:10px"><strong class="green">2. The Clan Castle troops.</strong> Swipe the troop row to the left until you are past the clan shield. The troops after the shield came from the Clan Castle.</p>
+  </div>
+  <h2>Quick recording tips</h2>
   <ol>
     <li><strong>Record in landscape at 1×.</strong> Use your phone’s screen recorder; MP4 or MOV is preferred. 1080p is great, and clear 720p works too.</li>
     <li><strong>Keep the whole base in view.</strong> Set your zoom before the first troop drops, then keep the camera steady so we can see deployments, damage, and stars.</li>
-    <li><strong>Include the full attack.</strong> Start a few seconds before deployment and hold on the results screen for 3–5 seconds. We’ll choose highlights and handle speed changes.</li>
+    <li><strong>Include the full attack.</strong> Start a few seconds before deployment and hold on the results screen for 3–5 seconds before you tap the heroes. We’ll choose highlights and handle speed changes.</li>
     <li><strong>Keep game audio if possible.</strong> Turn off your microphone and silence notifications while recording.</li>
     <li><strong>Add the context.</strong> Name the attacker, defender, clans, and war round when known. A short strategy note or moment to watch is welcome.</li>
     <li><strong>For a defense clip, get the base owner’s approval</strong> before requesting public broadcast. Without it, we can still recognize the defense with a score graphic.</li>
@@ -34,6 +40,11 @@
       <label>Replay title <span class="required">*</span><input name="replay_title" maxlength="100" required placeholder="e.g. Perfect war attack"></label>
     </div>
     <label>What should the team notice? <span class="optional">OPTIONAL</span><textarea name="notes" rows="3" maxlength="1000" placeholder="Add the war, opponent, strategy, or moment to look for."></textarea></label>
+    <div class="trusted-box" id="show-details-reminder">
+      <p style="font-size:15px;line-height:1.5;color:#f4f7f4"><strong>Does your video show these?</strong></p>
+      <p style="font-size:15px;line-height:1.5;margin-top:6px">• Each hero tapped, with the hero and equipment levels<br>• The Clan Castle troops, past the clan shield</p>
+      <p style="font-size:14px;line-height:1.5;margin-top:6px">If not, a new recording with both is best. You can still send this one.</p>
+    </div>
     <label class="upload-zone" for="replay-file">
       <span class="upload-icon">↑</span><span class="upload-title">Choose a video from your device</span><span class="upload-subtitle">MP4, MOV, WebM or M4V · up to 1 GB</span>
       <input id="replay-file" name="replay_file" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-m4v,.mp4,.mov,.webm,.m4v" required>
@@ -47,7 +58,7 @@
       <p class="fine-print">A “Yes” records your permission for BNSN to consider this replay for a community broadcast. Uploads remain private on this site; selecting this option does not publish the video automatically.</p>
     </div>
     {% set device = trusted_device() %}{% if device %}<div class="trusted-box"><p><span class="green">✓</span> Trusted device · {{ device.name }}</p>{% if scan_choice_ready() %}<label class="check-row"><input type="checkbox" name="scan_auto" value="yes" id="scan-auto" checked><span><strong>Scan this replay automatically.</strong> It may wait for a quiet moment. Untick it to start the scan yourself later.</span></label>{% endif %}</div>{% endif %}
-    <p class="upload-guidance">Large videos may take a minute or more to upload. Keep this page open until you see the confirmation.</p>
+    <p class="upload-guidance">Large videos may take a minute or more to upload. Keep this page open until you see the confirmation. Please keep the video under 7 minutes: a longer one can’t be scanned.</p>
     <div class="upload-progress" id="upload-progress" hidden aria-live="polite">
       <div class="progress-label"><span id="upload-status-text">Preparing your replay…</span><strong id="upload-percent">0%</strong></div>
       <div class="progress-track" id="upload-progress-track" role="progressbar" aria-label="Replay upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="upload-progress-fill"></span></div>

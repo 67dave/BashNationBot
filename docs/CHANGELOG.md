@@ -1,5 +1,10 @@
 # Selected verified milestones
 
+## December 30, 2026 — Room for 20 covered clans
+
+- **Twenty Covered Clans v1.0:** `LIMIT` in `covered_cwl.py` is 20, the same number the website will use. The limit of 80 followed clans in all did not change.
+- A run stops asking the game after 230 seconds (`BUDGET`) and still writes `covered-cwl.json`. The next run starts with new clans, then the ones checked longest ago. A group that was complete keeps its numbers.
+
 ## December 29, 2026 — One list for added clans
 
 - **One Clan List v1.0:** `cwl_opponent_follow.py` also starts regular-war tracking for the clans in `covered-cwl.json`, once the game has confirmed them. They get the origin `independent` and the reason `around_the_world`, so they never make room for opponents. It runs every 10 minutes instead of hourly.
