@@ -1,0 +1,1 @@
+2-52/10 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/timeout 240s /usr/bin/nice -n 15 .venv/bin/python -B cwl_outlook.py >> data/covered/cwl_outlook.log 2>&1

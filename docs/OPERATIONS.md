@@ -1,5 +1,11 @@
 # Operations
 
+## December 30, 2026 — Who goes up in CWL
+
+- **CWL Outlook v1.0:** `cwl_outlook.py` runs at 2, 12, 22, 32, 42 and 52 minutes past the hour and writes `/var/lib/bnsn-cwl-players/cwl-outlook.json`: chances to go up, stay and go down after each full round, Star gaps, and one sentence for each clan. It covers added clans, family clans and Bash CWL.
+- It reads databases only and asks the game nothing. Places come from `cwl_league_rules.py`; a season that is not in `REVIEWED` gets no chances.
+- The league of the season is kept in table `season_leagues` of `covered_cwl.db`, because the league of a clan changes when CWL ends.
+
 ## December 30, 2026 — Room for 20 covered clans
 
 - **Twenty Covered Clans v1.0:** `LIMIT` in `covered_cwl.py` is 20, the same number the website will use. The limit of 80 followed clans in all did not change.

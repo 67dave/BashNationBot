@@ -1,5 +1,11 @@
 # Current status — 2026-12-13
 
+## December 30, 2026 — Who goes up in CWL
+
+- **CWL Outlook v1.0:** `cwl_outlook.py` runs at 2, 12, 22, 32, 42 and 52 minutes past the hour and writes `/var/lib/bnsn-cwl-players/cwl-outlook.json`: chances to go up, stay and go down after each full round, Star gaps, and one sentence for each clan. It covers added clans, family clans and Bash CWL.
+- It reads databases only and asks the game nothing. Places come from `cwl_league_rules.py`; a season that is not in `REVIEWED` gets no chances.
+- The league of the season is kept in table `season_leagues` of `covered_cwl.db`, because the league of a clan changes when CWL ends.
+
 ## December 29, 2026 — Second As-Aired record in the archive
 
 - Episode `BNSN_20261229_AZUL_THUNDER_HORSE` revision 1 (reviewed and published) was added to the private broadcast archive with the archive-first intake program. No code or service changed.
