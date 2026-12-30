@@ -228,7 +228,7 @@ def group_payload(db, group_id):
     for item in db.execute('SELECT * FROM family_wars WHERE group_id=? ORDER BY round_number, war_tag', (group_id,)):
         war = json.loads(item['raw_json'])
         wars.append({'war_tag': item['war_tag'], 'round': item['round_number'], 'state': item['state'],
-                     'team_size': war.get('teamSize'), 'start_time': item['start_time'], 'end_time': item['end_time'],
+                     'team_size': war.get('teamSize'), 'preparation_start_time': war.get('preparationStartTime'), 'start_time': item['start_time'], 'end_time': item['end_time'],
                      'observed_at': item['observed_at'], 'clan': side(war['clan']), 'opponent': side(war['opponent'])})
     clans = [{'tag': c['tag'], 'name': c.get('name')} for c in group['clans']]
     per_round = len(clans) // 2

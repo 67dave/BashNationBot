@@ -1,5 +1,10 @@
 # Operations
 
+## December 30, 2026 — CWL player numbers for the Bonus Medal Helper
+
+- **CWL Bonus Numbers v1.0:** `covered_cwl_players.py` runs at 4, 14, 24, 34, 44 and 54 minutes past the hour and writes `/var/lib/bnsn-cwl-players/covered-cwl-players.json`: every player of every followed clan, from finished CWL wars only. `complete` is false when an attack or a war is missing.
+- Wars in `covered-cwl.json` also have `preparation_start_time`.
+
 ## December 30, 2026 — Who goes up in CWL
 
 - **CWL Outlook v1.0:** `cwl_outlook.py` runs at 2, 12, 22, 32, 42 and 52 minutes past the hour and writes `/var/lib/bnsn-cwl-players/cwl-outlook.json`: chances to go up, stay and go down after each full round, Star gaps, and one sentence for each clan. It covers added clans, family clans and Bash CWL.
