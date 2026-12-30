@@ -1,5 +1,9 @@
 # Selected verified milestones
 
+## December 29, 2026 — Second As-Aired record in the archive
+
+- Episode `BNSN_20261229_AZUL_THUNDER_HORSE` revision 1 (reviewed and published) was added to the private broadcast archive with the archive-first intake program. No code or service changed.
+
 ## December 30, 2026 — Room for 20 covered clans
 
 - **Twenty Covered Clans v1.0:** `LIMIT` in `covered_cwl.py` is 20, the same number the website will use. The limit of 80 followed clans in all did not change.
