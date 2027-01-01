@@ -17,6 +17,8 @@ load_dotenv()
 
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 GUILD_ID = int(os.getenv("DISCORD_GUILD_ID"))
+import giveaway_launch
+giveaway_launch.configure(GUILD_ID)
 COC_API_TOKEN = os.getenv("COC_API_TOKEN")
 CLAN_TAG = os.getenv("CLAN_TAG", "#YOURCLANTAG")
 
@@ -68,13 +70,15 @@ class BashNationBot(commands.Bot):
     async def setup_hook(self):
         guild = discord.Object(id=GUILD_ID)
         self.tree.copy_global_to(guild=guild)
+        giveaway_launch.register_demo(self)
         synced = await self.tree.sync(guild=guild)
         print(f"Registered {len(synced)} top-level commands.")
 
 
 bot = BashNationBot(
     command_prefix="!",
-    intents=discord.Intents.default()
+    intents=discord.Intents.default(),
+    tree_cls=giveaway_launch.GuardTree
 )
 
 
@@ -647,5 +651,7 @@ identity_commands.register(bot, CLAN_TAG)
 import ai_commentary
 import ai_global_settings
 bot_store.allow_ai(ai_commentary, ai_global_settings)
+
+giveaway_launch.register_production(bot)
 
 bot.run(DISCORD_TOKEN)

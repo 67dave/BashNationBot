@@ -8,6 +8,7 @@ from datetime import datetime, timezone, timedelta
 from contextlib import closing
 
 import giveaway_events as events
+import giveaway_tickets as tickets
 import giveaway_eligibility as eligibility
 
 
@@ -173,7 +174,7 @@ def freeze(
     }
 
 
-def draw(guild, event_id, actor, membership):
+def draw(guild, event_id, actor, membership, numbered_tickets=False):
 
     if not membership:
         raise ValueError(
@@ -270,7 +271,7 @@ def draw(guild, event_id, actor, membership):
                 "No eligible remaining participants."
             )
 
-        winner = secrets.choice(pool)
+        winner = tickets.select(frozen, pool) if numbered_tickets else secrets.choice(pool)
 
         drawn = now()
 
@@ -326,7 +327,11 @@ def draw(guild, event_id, actor, membership):
                 "draw_number": number,
                 "winner": winner,
                 "pool_size": len(pool),
-                "claim_deadline": deadline.isoformat()
+                "claim_deadline": deadline.isoformat(),
+                **({"winning_number": winner["winning_number"],
+                    "tickets_per_player": tickets.TICKETS_PER_PLAYER,
+                    "eligible_ticket_count": len(pool)*tickets.TICKETS_PER_PLAYER}
+                   if numbered_tickets else {})
             }
         )
 
@@ -335,7 +340,8 @@ def draw(guild, event_id, actor, membership):
         "winner_name": winner["player_name"],
         "draw_number": number,
         "pool_size": len(pool),
-        "claim_deadline": deadline.isoformat()
+        "claim_deadline": deadline.isoformat(),
+        **({"winning_number": winner["winning_number"]} if numbered_tickets else {})
     }
 
 

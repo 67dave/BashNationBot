@@ -13,6 +13,8 @@ import giveaway_automation as automation
 import giveaway_eligibility as eligibility
 import giveaway_publication as publication
 import giveaway_admin as admin
+import giveaway_launch as launch
+import giveaway_messages as messages
 
 log = logging.getLogger("giveaway_autorun")
 
@@ -41,10 +43,10 @@ def enable(guild, event_id, actor):
                 event_id, enabled, countdown_minutes,
                 coverage_confirmed
             )
-            VALUES (?, 1, 60, 0)
+            VALUES (?, 1, ?, 0)
             ON CONFLICT(event_id)
             DO UPDATE SET enabled=1
-        """, (event_id,))
+        """, (event_id, 30 if launch.is_production(guild) else 60))
 
         events.audit(
             db, event_id,
@@ -159,10 +161,13 @@ async def run(bot, coc_get):
 
                 event = events.get(guild, event_id)
 
+                with closing(events.connect()) as db:
+                    minutes = db.execute("SELECT countdown_minutes FROM giveaway_automation WHERE event_id=?", (event_id,)).fetchone()[0]
+
                 result = await publication.publish(
                     bot, guild, event_id,
                     "automatic-countdown",
-                    admin.event_embed(event)
+                    messages.lock_embed(event, minutes) if launch.is_production(guild) else admin.event_embed(event)
                 )
 
                 with closing(events.connect()) as db:
@@ -222,13 +227,19 @@ async def run(bot, coc_get):
                     drawing.draw,
                     guild, event_id,
                     "automation",
-                    members
+                    members,
+                    launch.is_production(guild)
                 )
 
                 set_reason(
                     event_id,
                     "Automatic winner selected."
                 )
+                if launch.is_production(guild):
+                    event = events.get(guild, event_id)
+                    result = publication.latest_draw(event_id)
+                    await publication.publish(bot, guild, event_id,
+                        f"winner-{result['draw_number']}", messages.winner_embed(event, result))
 
             elif event["status"] == "DRAWN":
 
@@ -298,7 +309,8 @@ async def run(bot, coc_get):
                     drawing.draw,
                     guild, event_id,
                     "automation",
-                    members
+                    members,
+                    launch.is_production(guild)
                 )
 
                 set_reason(

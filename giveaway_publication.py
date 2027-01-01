@@ -12,6 +12,8 @@ from discord.ext import tasks
 
 import giveaway_events as events
 import giveaway_admin as admin
+import giveaway_launch as launch
+import giveaway_messages as messages
 import giveaway_eligibility as eligibility
 
 EASTERN = ZoneInfo("America/New_York")
@@ -299,9 +301,8 @@ def register(bot, group):
 
                         continue
 
-                    embed = admin.winner_embed(
-                        event, result
-                    )
+                    embed = (messages.winner_embed(event, result)
+                             if launch.is_production(guild) else admin.winner_embed(event, result))
 
                     await publish(
                         bot, guild, event_id,
@@ -523,9 +524,9 @@ def register(bot, group):
                     "No drawing has been recorded."
                 )
 
-            embed = admin.winner_embed(
-                event, result
-            )
+            embed = (messages.winner_embed(event, result)
+                     if launch.is_production(interaction.guild_id)
+                     else admin.winner_embed(event, result))
 
             embed.add_field(
                 name="Claim status",
