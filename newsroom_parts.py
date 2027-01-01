@@ -58,17 +58,18 @@ PARTS = {
  'headlines':          ('Stories and replays', 'Headlines', "Story ideas from #BashNation's current war", HOME, 0, [run('NEWSROOM HEADLINES', 'newsroom.py')]),
  'story-radar':        ('Stories and replays', 'Story radar', 'Story ideas for each clan', 'All tracked clans', 0, [run('BNSN STORY RADAR', 'story_radar.py')]),
  'family':             ('Stories and replays', 'Around the Family', 'CWL standings, wars and schedules', FAMILY, 0, [run('AROUND THE FAMILY', 'family_intelligence.py', '--report')]),
+ 'around-the-world':   ('Stories and replays', 'Around the World', 'The clans you added: CWL place, chances, wars, best players and latest regular wars', 'Added clans', 0, [run('AROUND THE WORLD', 'around_the_world.py')]),
  'replay-requests':    ('Stories and replays', 'Replay requests', 'Attacks worth asking a replay for', HOME, 0, [run('BNSN REPLAY REQUESTS', 'replay_scout.py', '--report')]),
  'replay-list':        ('Stories and replays', 'Replay list', 'Replays sent in, and those approved for broadcast. Private: not for broadcast', 'All tracked clans', 1, [run('WEBSITE REPLAY SUBMISSIONS', 'website_replay_intelligence.py'), own('approved')]),
  'data-health':        ('About the data', 'Data check', 'When each kind of data was last collected', 'All tracked clans', 0, [own('health')]),
 }
 PRESETS = {
  'stories':      ('Top stories, one page', ['top-stories']),
- 'daily':        ('Daily broadcast', ['top-stories', 'war-live', 'war-results', 'war-play-by-play', 'war-streaks', 'player-upgrades', 'headlines', 'story-radar']),
+ 'daily':        ('Daily broadcast', ['top-stories', 'war-live', 'war-results', 'war-play-by-play', 'war-streaks', 'player-upgrades', 'headlines', 'story-radar', 'around-the-world']),
  'war-short':    ('Wars, for a Short', ['war-results', 'war-play-by-play', 'war-matchups']),
  'war-preview':  ('War preview', ['war-live', 'war-matchups', 'war-history', 'war-streaks']),
- 'cwl-day':      ('CWL day', ['home-battle', 'cwl-standings', 'cwl-race', 'cwl-clinching', 'cwl-players']),
- 'cwl-recap':    ('CWL recap', ['cwl-final', 'cwl-standings', 'cwl-players', 'cwl-moments']),
+ 'cwl-day':      ('CWL day', ['home-battle', 'cwl-standings', 'cwl-race', 'cwl-clinching', 'cwl-players', 'around-the-world']),
+ 'cwl-recap':    ('CWL recap', ['cwl-final', 'cwl-standings', 'cwl-players', 'cwl-moments', 'around-the-world']),
  'players':      ('Player spotlight', ['player-upgrades', 'player-recognition', 'player-achievements', 'records']),
 }
 

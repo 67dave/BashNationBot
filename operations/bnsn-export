@@ -265,6 +265,8 @@ section "AROUND THE FAMILY" family_intelligence.py --report
 
 section "AROUND THE LEAGUE" around_the_league.py
 
+section "AROUND THE WORLD" around_the_world.py
+
 section "CWL ROAD TO GLORY" cwl_race_intelligence.py
 
 section "CWL QUALIFICATION DEVELOPMENTS" cwl_qualification_events.py --report

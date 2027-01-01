@@ -1,5 +1,10 @@
 # Integration interfaces
 
+## January 1, 2027 — Around the World in the newsroom downloads
+
+- **Around the World v1.0:** `around_the_world.py` writes the section AROUND THE WORLD about the added clans. It is in the full download (`bnsn-export`), a part `around-the-world` in `bnsn-export-parts`, and in the saved choices daily, cwl-day and cwl-recap.
+- It reads `covered-cwl.json`, `cwl-outlook.json`, `covered-cwl-players.json` and `clan-watch.json`, and nothing else.
+
 ## December 30, 2026 — CWL player numbers for the Bonus Medal Helper
 
 - **CWL Bonus Numbers v1.0:** `covered_cwl_players.py` runs at 4, 14, 24, 34, 44 and 54 minutes past the hour and writes `/var/lib/bnsn-cwl-players/covered-cwl-players.json`: every player of every followed clan, from finished CWL wars only. `complete` is false when an attack or a war is missing.
