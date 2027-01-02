@@ -1,5 +1,10 @@
 # Current status — 2026-12-13
 
+## January 2, 2027 — Monthly leaders in the newsroom downloads
+
+- **Monthly Leaders v1.0:** `monthly_leaders.py` writes the section MONTHLY LEADERS: new war Stars of last month and this month, and top donors of last season and this one, for the whole family and for each clan. It is in the full download, a part `monthly-leaders`, and in the saved choice players.
+- It warns when the game war log shows more wars than Core has attacks for. `monthly_leaders.py --month 2026-12` shows one month.
+
 ## January 1, 2027 — Around the World in the newsroom downloads
 
 - **Around the World v1.0:** `around_the_world.py` writes the section AROUND THE WORLD about the added clans. It is in the full download (`bnsn-export`), a part `around-the-world` in `bnsn-export-parts`, and in the saved choices daily, cwl-day and cwl-recap.

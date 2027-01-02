@@ -52,6 +52,7 @@ PARTS = {
  'player-upgrades':    ('Players', 'Upgrades', "Heroes, troops and more, this month", 'All tracked clans', 0, [run('HERO PROGRESSION', 'hero_progression.py'), run('HERO PROGRESSION AND CWL', 'progression_recognition.py'), run('PLAYER PROGRESSION THIS MONTH', 'detailed_progression.py', '--month')]),
  'player-recognition': ('Players', 'Worth a mention', 'Recognition candidates and rising stars', 'All tracked clans', 0, [run('PLAYER RECOGNITION INTELLIGENCE', 'recognition_intelligence.py'), run('RISING STAR INTELLIGENCE', 'rising_star.py')]),
  'player-achievements':('Players', 'Achievements', 'Achievement candidates', 'All tracked clans', 0, [run('ADVANCED ACHIEVEMENT INTELLIGENCE', 'achievement_intelligence.py')]),
+ 'monthly-leaders':    ('Players', 'Monthly leaders', 'New war Stars of last month and this month, and top donors of last season and this one', 'Family and Bash CWL', 0, [run('MONTHLY LEADERS', 'monthly_leaders.py')]),
  'records':            ('Players', 'Record book', 'Records, and how they changed', 'All tracked clans', 0, [run('BNSN HISTORICAL RECORD BOOK', 'record_book.py'), run('BNSN RECORD HISTORY', 'record_history.py')]),
  'clan-pulse':         ('Clans', 'Clan pulse', 'Activity, donations and participation. Private: not for broadcast', HOME, 1, [run('CLAN PULSE AND POWER WATCH', 'clan_activity.py', '--report')]),
  'donations':          ('Clans', 'Donation leaders', 'The current donation counters', HOME, 0, [own('donations')]),
@@ -70,7 +71,7 @@ PRESETS = {
  'war-preview':  ('War preview', ['war-live', 'war-matchups', 'war-history', 'war-streaks']),
  'cwl-day':      ('CWL day', ['home-battle', 'cwl-standings', 'cwl-race', 'cwl-clinching', 'cwl-players', 'around-the-world']),
  'cwl-recap':    ('CWL recap', ['cwl-final', 'cwl-standings', 'cwl-players', 'cwl-moments', 'around-the-world']),
- 'players':      ('Player spotlight', ['player-upgrades', 'player-recognition', 'player-achievements', 'records']),
+ 'players':      ('Player spotlight', ['player-upgrades', 'player-recognition', 'player-achievements', 'monthly-leaders', 'records']),
 }
 
 
