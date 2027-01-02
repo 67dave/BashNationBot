@@ -1,0 +1,1 @@
+47 * * * * bashbot cd /opt/bash-nation-bot && /usr/bin/timeout 300s /usr/bin/nice -n 15 .venv/bin/python -B core_stats.py >> data/core_stats.log 2>&1

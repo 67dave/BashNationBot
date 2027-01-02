@@ -1,5 +1,10 @@
 # Current status — 2026-12-13
 
+## January 2, 2027 — Private stats files for the lookup of the chats
+
+- **Core Stats Lookup v1.0:** `core_stats.py` runs 47 minutes past every hour and writes private files in `/var/lib/bnsn-cwl-players/`: `core-stats-index.json`, `core-stats-YYYY-MM.json`, `core-attacks-YYYY-MM.json` and `core-donations.json`. They are for a read-only lookup by Dave and his chats, never for visitors.
+- `core_stats.py --all` writes every month again from the stored wars.
+
 ## January 2, 2027 — Monthly leaders in the newsroom downloads
 
 - **Monthly Leaders v1.0:** `monthly_leaders.py` writes the section MONTHLY LEADERS: new war Stars of last month and this month, and top donors of last season and this one, for the whole family and for each clan. It is in the full download, a part `monthly-leaders`, and in the saved choice players.
